@@ -1,0 +1,97 @@
+import { getDb } from '../client';
+import { DailyStudyGoals, RoutineSettings } from '../../types/models';
+
+export async function getMetaValue(key: string): Promise<string | null> {
+  const db = await getDb();
+  const row = await db.getFirstAsync<{ value: string }>(
+    `SELECT value FROM app_meta WHERE key = ?`,
+    [key]
+  );
+  return row?.value ?? null;
+}
+
+export async function setMetaValue(key: string, value: string): Promise<void> {
+  const db = await getDb();
+  await db.runAsync(
+    `INSERT OR REPLACE INTO app_meta (key, value) VALUES (?, ?)`,
+    [key, value]
+  );
+}
+
+export async function getRoutineSettings(): Promise<RoutineSettings> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<{ key: string; value: string }>(
+    `SELECT key, value FROM app_meta WHERE key IN (
+      'morning_plan_enabled', 'morning_plan_time',
+      'night_review_enabled', 'night_review_time'
+    )`
+  );
+  const map = new Map(rows.map((r) => [r.key, r.value]));
+  return {
+    morningPlanEnabled: (map.get('morning_plan_enabled') ?? '1') === '1',
+    morningPlanTime: map.get('morning_plan_time') ?? '08:00',
+    nightReviewEnabled: (map.get('night_review_enabled') ?? '1') === '1',
+    nightReviewTime: map.get('night_review_time') ?? '21:30',
+  };
+}
+
+export async function saveRoutineSettings(settings: RoutineSettings): Promise<void> {
+  const db = await getDb();
+  await db.withTransactionAsync(async () => {
+    await db.runAsync(
+      `INSERT OR REPLACE INTO app_meta (key, value) VALUES ('morning_plan_enabled', ?)`,
+      [settings.morningPlanEnabled ? '1' : '0']
+    );
+    await db.runAsync(
+      `INSERT OR REPLACE INTO app_meta (key, value) VALUES ('morning_plan_time', ?)`,
+      [settings.morningPlanTime]
+    );
+    await db.runAsync(
+      `INSERT OR REPLACE INTO app_meta (key, value) VALUES ('night_review_enabled', ?)`,
+      [settings.nightReviewEnabled ? '1' : '0']
+    );
+    await db.runAsync(
+      `INSERT OR REPLACE INTO app_meta (key, value) VALUES ('night_review_time', ?)`,
+      [settings.nightReviewTime]
+    );
+  });
+}
+
+export async function getDailyGoals(): Promise<DailyStudyGoals> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<{ key: string; value: string }>(
+    `SELECT key, value FROM app_meta WHERE key IN ('daily_focus_goal_minutes', 'daily_problems_goal')`
+  );
+  const map = new Map(rows.map((r) => [r.key, r.value]));
+  const focusMinutesGoal = Number(map.get('daily_focus_goal_minutes') ?? '180');
+  const problemsGoal = Number(map.get('daily_problems_goal') ?? '3');
+  return {
+    focusMinutesGoal: Number.isFinite(focusMinutesGoal) && focusMinutesGoal > 0 ? focusMinutesGoal : 180,
+    problemsGoal: Number.isFinite(problemsGoal) && problemsGoal > 0 ? problemsGoal : 3,
+  };
+}
+
+export async function saveDailyGoals(goals: DailyStudyGoals): Promise<void> {
+  const db = await getDb();
+  const mins = Math.max(15, Math.round(goals.focusMinutesGoal));
+  const probs = Math.max(1, Math.round(goals.problemsGoal));
+  await db.withTransactionAsync(async () => {
+    await db.runAsync(
+      `INSERT OR REPLACE INTO app_meta (key, value) VALUES ('daily_focus_goal_minutes', ?)`,
+      [String(mins)]
+    );
+    await db.runAsync(
+      `INSERT OR REPLACE INTO app_meta (key, value) VALUES ('daily_problems_goal', ?)`,
+      [String(probs)]
+    );
+  });
+}
+
+export async function getAccentColor(): Promise<string> {
+  const val = await getMetaValue('accent_color');
+  return val && val.startsWith('#') ? val : '#6366F1';
+}
+
+export async function saveAccentColor(color: string): Promise<void> {
+  await setMetaValue('accent_color', color);
+}

@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { Ionicons } from '@expo/vector-icons';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { usePrepTick } from '../context/PrepTickContext';
 import { Priority, RepeatRule, TaskWithRelations } from '../types/models';
 import { PRIORITY_META, theme } from '../theme/tokens';
@@ -275,10 +276,11 @@ export const TaskEditorModal: React.FC<TaskEditorModalProps> = ({
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <KeyboardAvoidingView
-        style={styles.container}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
+      <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+        <KeyboardAvoidingView
+          style={{ flex: 1 }}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
         <View style={styles.header}>
           <TouchableOpacity onPress={onClose} hitSlop={8}>
             <Text style={styles.cancelText}>Cancel</Text>
@@ -654,7 +656,8 @@ export const TaskEditorModal: React.FC<TaskEditorModalProps> = ({
             onChange={handlePickerChange}
           />
         )}
-      </KeyboardAvoidingView>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
     </Modal>
   );
 };

@@ -1,5 +1,6 @@
 import React from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DarkTheme, NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
@@ -38,6 +39,8 @@ const PrepTickNavTheme = {
 
 export const RootNavigator: React.FC = () => {
   const { isReady, accentColor } = usePrepTick();
+  const insets = useSafeAreaInsets();
+  const bottomPad = Math.max(insets.bottom, 8);
 
   if (!isReady) {
     return (
@@ -58,8 +61,8 @@ export const RootNavigator: React.FC = () => {
           tabBarStyle: {
             backgroundColor: theme.colors.surface,
             borderTopColor: theme.colors.border,
-            height: 62,
-            paddingBottom: 8,
+            height: 58 + bottomPad,
+            paddingBottom: bottomPad,
             paddingTop: 6,
           },
           tabBarLabelStyle: {

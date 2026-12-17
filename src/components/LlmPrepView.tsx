@@ -14,6 +14,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { usePrepTick } from '../context/PrepTickContext';
 import { LlmQuestion, QuestionDifficulty } from '../types/models';
 import { theme } from '../theme/tokens';
@@ -391,10 +392,11 @@ export const LlmPrepView: React.FC = () => {
         presentationStyle="pageSheet"
         onRequestClose={() => setModalVisible(false)}
       >
-        <KeyboardAvoidingView
-          style={styles.modalContainer}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        >
+        <SafeAreaView style={styles.modalContainer} edges={['top', 'bottom']}>
+          <KeyboardAvoidingView
+            style={{ flex: 1 }}
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          >
           <View style={styles.modalHeader}>
             <TouchableOpacity onPress={() => setModalVisible(false)} hitSlop={8}>
               <Text style={styles.cancelText}>Cancel</Text>
@@ -518,7 +520,8 @@ export const LlmPrepView: React.FC = () => {
               </TouchableOpacity>
             )}
           </ScrollView>
-        </KeyboardAvoidingView>
+          </KeyboardAvoidingView>
+        </SafeAreaView>
       </Modal>
     </View>
   );

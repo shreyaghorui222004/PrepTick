@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { usePrepTick } from '../context/PrepTickContext';
 import { Priority, SmartDateFilter, SmartFilter } from '../types/models';
 import { ACCENT_PRESETS, PRIORITY_META, theme } from '../theme/tokens';
@@ -104,7 +105,7 @@ export const SmartFilterModal: React.FC<SmartFilterModalProps> = ({
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <View style={styles.container}>
+      <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
         <View style={styles.header}>
           <TouchableOpacity onPress={onClose}>
             <Text style={styles.cancelText}>Cancel</Text>
@@ -248,7 +249,7 @@ export const SmartFilterModal: React.FC<SmartFilterModalProps> = ({
             </TouchableOpacity>
           )}
         </ScrollView>
-      </View>
+      </SafeAreaView>
     </Modal>
   );
 };

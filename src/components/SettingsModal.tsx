@@ -17,6 +17,7 @@ import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import * as DocumentPicker from 'expo-document-picker';
 import { Ionicons } from '@expo/vector-icons';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { usePrepTick } from '../context/PrepTickContext';
 import { ACCENT_PRESETS, theme } from '../theme/tokens';
 import { formatDisplayTime, toLocalDateString, toLocalTimeString } from '../utils/date';
@@ -184,7 +185,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ visible, onClose }
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <View style={styles.container}>
+      <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
         <View style={styles.header}>
           <Text style={styles.headerTitle}>Settings</Text>
           <TouchableOpacity onPress={onClose} style={styles.closeBtn} hitSlop={8}>
@@ -393,7 +394,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ visible, onClose }
           presentationStyle="pageSheet"
           onRequestClose={() => setPasteModalOpen(false)}
         >
-          <View style={styles.container}>
+          <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
             <View style={styles.header}>
               <TouchableOpacity onPress={() => setPasteModalOpen(false)}>
                 <Text style={styles.cancelLink}>Cancel</Text>
@@ -430,9 +431,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ visible, onClose }
                 autoCorrect={false}
               />
             </View>
-          </View>
+          </SafeAreaView>
         </Modal>
-      </View>
+      </SafeAreaView>
     </Modal>
   );
 };

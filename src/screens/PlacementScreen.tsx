@@ -96,7 +96,7 @@ export const PlacementScreen: React.FC = () => {
         animationType="slide"
         onRequestClose={() => setStatsOpen(false)}
       >
-        <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }} edges={['top']}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }} edges={['top', 'bottom']}>
           <View style={styles.statsModalHeader}>
             <TouchableOpacity
               style={styles.statsCloseBtn}

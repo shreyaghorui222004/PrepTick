@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { RouteProp, useRoute } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
@@ -18,7 +18,7 @@ import { RootTabParamList } from '../navigation/RootNavigator';
 type HubSection = 'today' | 'focus' | 'habits' | 'tasks' | 'lists' | 'reminders';
 
 export const TasksHubScreen: React.FC = () => {
-  const { tasks, habits, accentColor } = usePrepTick();
+  const { tasks, habits, accentColor, authUser } = usePrepTick();
   const route = useRoute<RouteProp<RootTabParamList, 'Tasks'>>();
   const [section, setSection] = useState<HubSection>(
     route.params?.initialSection ?? 'today'
@@ -38,11 +38,26 @@ export const TasksHubScreen: React.FC = () => {
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <View style={styles.topBar}>
-        <View>
-          <Text style={styles.brandTitle}>PrepTick</Text>
-          <Text style={styles.brandSub}>
-            {dueTodayCount} due today · {habitsLeftCount} habits left
-          </Text>
+        <View style={styles.brandLeft}>
+          {authUser?.avatarUrl ? (
+            <Image source={{ uri: authUser.avatarUrl }} style={styles.avatarImg} />
+          ) : (
+            <View style={[styles.avatarFallback, { backgroundColor: `${accentColor}26`, borderColor: accentColor }]}>
+              <Text style={[styles.avatarInitial, { color: accentColor }]}>
+                {(authUser?.name?.[0] ?? 'P').toUpperCase()}
+              </Text>
+            </View>
+          )}
+          <View>
+            <Text style={styles.brandTitle}>
+              {authUser?.name && authUser.name !== 'Student'
+                ? `Hi, ${authUser.name.split(' ')[0]}`
+                : 'PrepTick Home'}
+            </Text>
+            <Text style={styles.brandSub}>
+              {dueTodayCount} due today · {habitsLeftCount} habits left
+            </Text>
+          </View>
         </View>
         <TouchableOpacity
           style={styles.settingsBtn}
@@ -119,6 +134,28 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 8,
     paddingBottom: 6,
+  },
+  brandLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  avatarImg: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+  },
+  avatarFallback: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarInitial: {
+    fontSize: 15,
+    fontWeight: '800',
   },
   brandTitle: {
     fontSize: 20,

@@ -7,12 +7,15 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { RouteProp, useRoute } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { usePrepTick } from '../context/PrepTickContext';
 import { theme } from '../theme/tokens';
 import { LlmPrepView } from '../components/LlmPrepView';
+import { QuizView } from '../components/QuizView';
+import { RootTabParamList } from '../navigation/RootNavigator';
 
-type ModeSegment = 'llm' | 'mock';
+type ModeSegment = 'quiz' | 'llm' | 'mock';
 type MockTrack = 'genai' | 'balanced' | 'tech' | 'behavioral';
 
 interface MockCard {
@@ -86,10 +89,13 @@ const TRACK_OPTIONS: Array<{
 ];
 
 export const MockReviseScreen: React.FC = () => {
+  const route = useRoute<RouteProp<RootTabParamList, 'Revise'>>();
   const {
     placementQuestions,
     resumeQuestions,
     llmQuestions,
+    quizAnalytics,
+    accentColor,
     toggleRevisit,
     toggleResumeQuestionRevisit,
     toggleResumeQuestionPrepared,
@@ -97,7 +103,15 @@ export const MockReviseScreen: React.FC = () => {
     toggleLlmQuestionPrepared,
   } = usePrepTick();
 
-  const [segment, setSegment] = useState<ModeSegment>('llm');
+  const [segment, setSegment] = useState<ModeSegment>(
+    route.params?.initialMode ?? 'quiz'
+  );
+
+  useEffect(() => {
+    if (route.params?.initialMode) {
+      setSegment(route.params.initialMode);
+    }
+  }, [route.params?.initialMode, route.params?.nonce]);
 
   // --- Rapid Mock State ---
   const [selectedTrack, setSelectedTrack] = useState<MockTrack>('genai');
@@ -238,18 +252,26 @@ export const MockReviseScreen: React.FC = () => {
     <SafeAreaView style={styles.safe} edges={['top']}>
       <View style={styles.header}>
         <View style={{ flex: 1 }}>
-          <Text style={styles.screenTitle}>LLM Prep &amp; Mock</Text>
+          <Text style={styles.screenTitle}>Quiz &amp; LLM Prep</Text>
           <Text style={styles.subtitle}>
-            {llmPreparedCount}/{llmQuestions.length} LLM prepared · 5-Q rapid mock
+            {quizAnalytics.totalQuizzes} AI quizzes · {llmPreparedCount}/{llmQuestions.length} LLM prepared
           </Text>
         </View>
       </View>
 
-      {/* LLM Bank | Rapid Mock */}
+      {/* AI Quiz | LLM Qs | Rapid Mock */}
       <View style={styles.segmentWrap}>
         <View style={styles.segmentBar}>
           <TouchableOpacity
-            style={[styles.segmentBtn, segment === 'llm' && styles.segmentBtnActive]}
+            style={[styles.segmentBtn, segment === 'quiz' && { backgroundColor: accentColor }]}
+            onPress={() => setSegment('quiz')}
+          >
+            <Text style={[styles.segmentText, segment === 'quiz' && styles.segmentTextActive]}>
+              AI Quiz
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.segmentBtn, segment === 'llm' && { backgroundColor: accentColor }]}
             onPress={() => setSegment('llm')}
           >
             <Text style={[styles.segmentText, segment === 'llm' && styles.segmentTextActive]}>
@@ -257,17 +279,19 @@ export const MockReviseScreen: React.FC = () => {
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
-            style={[styles.segmentBtn, segment === 'mock' && styles.segmentBtnActive]}
+            style={[styles.segmentBtn, segment === 'mock' && { backgroundColor: accentColor }]}
             onPress={() => setSegment('mock')}
           >
             <Text style={[styles.segmentText, segment === 'mock' && styles.segmentTextActive]}>
-              Rapid Mock (5 Qs)
+              Rapid Mock
             </Text>
           </TouchableOpacity>
         </View>
       </View>
 
-      {segment === 'llm' ? (
+      {segment === 'quiz' ? (
+        <QuizView />
+      ) : segment === 'llm' ? (
         <LlmPrepView />
       ) : (
         <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>

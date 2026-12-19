@@ -276,3 +276,52 @@ export interface JobApplication {
   createdAt: string;
   updatedAt: string;
 }
+
+export interface AuthUser {
+  id: string;
+  name: string;
+  email: string;
+  avatarUrl: string | null;
+  provider: 'google' | 'guest';
+  signedInAt: string;
+}
+
+export type QuizQuestionFormat = 'mcq' | 'written';
+
+export interface QuizQuestionItem {
+  id: string;
+  format: QuizQuestionFormat;
+  topic: string;
+  difficulty: QuestionDifficulty;
+  question: string;
+  options?: string[];
+  correctIndex?: number;
+  idealAnswer: string;
+  explanation: string;
+}
+
+export interface QuizAnswerRecord {
+  questionId: string;
+  selectedIndex?: number | null;
+  writtenAnswer?: string;
+  isCorrect: boolean;
+  aiFeedback?: string;
+}
+
+export interface QuizAttempt {
+  id: string;
+  title: string;
+  subject: string;
+  subtopic: string;
+  format: QuizQuestionFormat;
+  questionCount: number;
+  correctCount: number;
+  totalCount: number;
+  scorePct: number;
+  checkAsYouGo: boolean;
+  timeLimitSeconds: number | null;
+  elapsedSeconds: number;
+  questions: QuizQuestionItem[];
+  answers: QuizAnswerRecord[];
+  createdAt: string;
+}

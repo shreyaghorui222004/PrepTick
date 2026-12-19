@@ -125,6 +125,23 @@ const TABLE_COLUMNS: Record<string, readonly string[]> = {
     'created_at',
     'updated_at',
   ],
+  quiz_attempts: [
+    'id',
+    'title',
+    'subject',
+    'subtopic',
+    'format',
+    'question_count',
+    'correct_count',
+    'total_count',
+    'score_pct',
+    'check_as_you_go',
+    'time_limit_seconds',
+    'elapsed_seconds',
+    'questions_json',
+    'answers_json',
+    'created_at',
+  ],
 };
 
 const INSERT_ORDER = [
@@ -146,6 +163,7 @@ const INSERT_ORDER = [
   'aptitude_topics',
   'resources',
   'applications',
+  'quiz_attempts',
 ] as const;
 
 const DELETE_ORDER = [...INSERT_ORDER].reverse();

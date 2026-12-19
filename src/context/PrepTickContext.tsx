@@ -29,12 +29,27 @@ import {
 } from '../db/repositories/remindersRepo';
 import {
   getAccentColor,
+  getAuthUser,
   getDailyGoals,
+  getGoogleClientIds,
+  getGroqApiKey,
+  getGroqModel,
   getRoutineSettings,
   saveAccentColor,
+  saveAuthUser,
   saveDailyGoals,
+  saveGoogleClientIds,
+  saveGroqApiKey,
+  saveGroqModel,
   saveRoutineSettings,
 } from '../db/repositories/settingsRepo';
+import {
+  computeQuizAnalytics,
+  deleteQuizAttempt,
+  getAllQuizAttempts,
+  QuizAnalyticsSummary,
+  saveQuizAttempt,
+} from '../db/repositories/quizRepo';
 import {
   exportAllDataToJson,
   PrepTickBackupPayload,
@@ -122,6 +137,7 @@ import {
   AptitudeSection,
   AptitudeStatus,
   AptitudeTopicItem,
+  AuthUser,
   Company,
   CompanyPriority,
   DailyStudyGoals,
@@ -130,6 +146,10 @@ import {
   PlacementQuestion,
   QuestionDifficulty,
   QuestionStatus,
+  QuizAnswerRecord,
+  QuizAttempt,
+  QuizQuestionFormat,
+  QuizQuestionItem,
   ResourceItem,
   ResumeQuestion,
   RoutineSettings,
@@ -154,6 +174,12 @@ interface PrepTickContextValue {
   accentColor: string;
   notificationsGranted: boolean;
   smartFilters: SmartFilter[];
+  quizAttempts: QuizAttempt[];
+  quizAnalytics: QuizAnalyticsSummary;
+  groqApiKey: string;
+  groqModel: string;
+  authUser: AuthUser | null;
+  googleClientIds: { androidClientId: string; webClientId: string };
   focusSessions: FocusSessionWithTask[];
   placementQuestions: PlacementQuestion[];
   companies: Company[];
@@ -186,6 +212,26 @@ interface PrepTickContextValue {
   removeSmartFilterItem: (id: string) => Promise<void>;
   exportBackupJson: () => Promise<{ json: string; counts: Record<string, number> }>;
   restoreFromBackup: (payload: PrepTickBackupPayload) => Promise<Record<string, number>>;
+  saveNewQuizAttempt: (input: {
+    id?: string;
+    title: string;
+    subject: string;
+    subtopic: string;
+    format: QuizQuestionFormat;
+    questionCount: number;
+    correctCount: number;
+    totalCount: number;
+    checkAsYouGo: boolean;
+    timeLimitSeconds: number | null;
+    elapsedSeconds: number;
+    questions: QuizQuestionItem[];
+    answers: QuizAnswerRecord[];
+  }) => Promise<string>;
+  removeQuizAttempt: (id: string) => Promise<void>;
+  updateGroqConfig: (config: { apiKey: string; model: string }) => Promise<void>;
+  signInUser: (user: AuthUser) => Promise<void>;
+  signOutUser: () => Promise<void>;
+  updateGoogleClientIds: (ids: { androidClientId: string; webClientId: string }) => Promise<void>;
   removeReminder: (reminderId: string) => Promise<void>;
   requestNotificationPermissions: () => Promise<boolean>;
   logFocusSession: (input: {
@@ -322,6 +368,17 @@ export const PrepTickProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [accentColor, setAccentColor] = useState<string>('#6366F1');
   const [notificationsGranted, setNotificationsGranted] = useState(false);
   const [smartFilters, setSmartFilters] = useState<SmartFilter[]>([]);
+  const [quizAttempts, setQuizAttempts] = useState<QuizAttempt[]>([]);
+  const [quizAnalytics, setQuizAnalytics] = useState<QuizAnalyticsSummary>(() =>
+    computeQuizAnalytics([])
+  );
+  const [groqApiKey, setGroqApiKey] = useState<string>('');
+  const [groqModel, setGroqModel] = useState<string>('llama-3.3-70b-versatile');
+  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+  const [googleClientIds, setGoogleClientIds] = useState<{
+    androidClientId: string;
+    webClientId: string;
+  }>({ androidClientId: '', webClientId: '' });
   const [focusSessions, setFocusSessions] = useState<FocusSessionWithTask[]>([]);
   const [placementQuestions, setPlacementQuestions] = useState<PlacementQuestion[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
@@ -353,6 +410,11 @@ export const PrepTickProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       allResources,
       allApplications,
       allHabits,
+      allQuizAttempts,
+      savedGroqKey,
+      savedGroqModel,
+      savedAuthUser,
+      savedGoogleIds,
       summary,
     ] = await Promise.all([
       getAllTasks(),
@@ -373,6 +435,11 @@ export const PrepTickProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       getAllResources(),
       getAllApplications(),
       getAllHabitsWithStats(),
+      getAllQuizAttempts(),
+      getGroqApiKey(),
+      getGroqModel(),
+      getAuthUser(),
+      getGoogleClientIds(),
       getStudyStatsSummary(),
     ]);
     setTasks(allTasks);
@@ -393,6 +460,12 @@ export const PrepTickProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     setResources(allResources);
     setApplications(allApplications);
     setHabits(allHabits);
+    setQuizAttempts(allQuizAttempts);
+    setQuizAnalytics(computeQuizAnalytics(allQuizAttempts));
+    setGroqApiKey(savedGroqKey);
+    setGroqModel(savedGroqModel);
+    setAuthUser(savedAuthUser);
+    setGoogleClientIds(savedGoogleIds);
     setStats(summary);
   }, []);
 
@@ -574,6 +647,68 @@ export const PrepTickProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       return counts;
     },
     [loadData]
+  );
+
+  const saveNewQuizAttempt = useCallback(
+    async (input: {
+      id?: string;
+      title: string;
+      subject: string;
+      subtopic: string;
+      format: QuizQuestionFormat;
+      questionCount: number;
+      correctCount: number;
+      totalCount: number;
+      checkAsYouGo: boolean;
+      timeLimitSeconds: number | null;
+      elapsedSeconds: number;
+      questions: QuizQuestionItem[];
+      answers: QuizAnswerRecord[];
+    }) => {
+      const id = await saveQuizAttempt(input);
+      await loadData();
+      return id;
+    },
+    [loadData]
+  );
+
+  const removeQuizAttempt = useCallback(
+    async (id: string) => {
+      await deleteQuizAttempt(id);
+      await loadData();
+    },
+    [loadData]
+  );
+
+  const updateGroqConfig = useCallback(
+    async (config: { apiKey: string; model: string }) => {
+      await saveGroqApiKey(config.apiKey);
+      await saveGroqModel(config.model);
+      setGroqApiKey(config.apiKey.trim());
+      setGroqModel(config.model.trim() || 'llama-3.3-70b-versatile');
+    },
+    []
+  );
+
+  const signInUser = useCallback(async (user: AuthUser) => {
+    await saveAuthUser(user);
+    setAuthUser(user);
+  }, []);
+
+  const signOutUser = useCallback(async () => {
+    await saveAuthUser(null);
+    setAuthUser(null);
+  }, []);
+
+  const updateGoogleClientIds = useCallback(
+    async (ids: { androidClientId: string; webClientId: string }) => {
+      await saveGoogleClientIds(ids);
+      setGoogleClientIds({
+        androidClientId: ids.androidClientId.trim(),
+        webClientId: ids.webClientId.trim(),
+      });
+    },
+    []
   );
 
   const removeReminder = useCallback(
@@ -953,6 +1088,12 @@ export const PrepTickProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         accentColor,
         notificationsGranted,
         smartFilters,
+        quizAttempts,
+        quizAnalytics,
+        groqApiKey,
+        groqModel,
+        authUser,
+        googleClientIds,
         focusSessions,
         placementQuestions,
         companies,
@@ -979,6 +1120,12 @@ export const PrepTickProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         removeSmartFilterItem,
         exportBackupJson,
         restoreFromBackup,
+        saveNewQuizAttempt,
+        removeQuizAttempt,
+        updateGroqConfig,
+        signInUser,
+        signOutUser,
+        updateGoogleClientIds,
         removeReminder,
         requestNotificationPermissions,
         logFocusSession,

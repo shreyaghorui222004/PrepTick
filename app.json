@@ -2,6 +2,7 @@
   "expo": {
     "name": "PrepTick",
     "slug": "PrepTick",
+    "scheme": "com.preptick.app",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -34,12 +35,15 @@
       "expo-sqlite",
       "expo-notifications",
       "@react-native-community/datetimepicker",
-      "expo-sharing"
+      "expo-sharing",
+      "expo-web-browser"
     ],
     "web": {
       "favicon": "./assets/favicon.png"
     },
     "extra": {
+      "googleAndroidClientId": "",
+      "googleWebClientId": "",
       "eas": {
         "projectId": "46dd3fcf-83ce-4426-810e-ddb2784dd9d0"
       }

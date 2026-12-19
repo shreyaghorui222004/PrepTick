@@ -1,5 +1,5 @@
 import { getDb } from '../client';
-import { DailyStudyGoals, RoutineSettings } from '../../types/models';
+import { AuthUser, DailyStudyGoals, RoutineSettings } from '../../types/models';
 
 export async function getMetaValue(key: string): Promise<string | null> {
   const db = await getDb();
@@ -94,4 +94,57 @@ export async function getAccentColor(): Promise<string> {
 
 export async function saveAccentColor(color: string): Promise<void> {
   await setMetaValue('accent_color', color);
+}
+
+export async function getGroqApiKey(): Promise<string> {
+  return (await getMetaValue('groq_api_key')) ?? '';
+}
+
+export async function saveGroqApiKey(key: string): Promise<void> {
+  await setMetaValue('groq_api_key', key.trim());
+}
+
+export async function getGroqModel(): Promise<string> {
+  return (await getMetaValue('groq_model')) || 'llama-3.3-70b-versatile';
+}
+
+export async function saveGroqModel(model: string): Promise<void> {
+  await setMetaValue('groq_model', model.trim() || 'llama-3.3-70b-versatile');
+}
+
+export async function getAuthUser(): Promise<AuthUser | null> {
+  const raw = await getMetaValue('auth_user_json');
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? (parsed as AuthUser) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveAuthUser(user: AuthUser | null): Promise<void> {
+  await setMetaValue('auth_user_json', user ? JSON.stringify(user) : '');
+}
+
+export async function getGoogleClientIds(): Promise<{
+  androidClientId: string;
+  webClientId: string;
+}> {
+  const [androidClientId, webClientId] = await Promise.all([
+    getMetaValue('google_android_client_id'),
+    getMetaValue('google_web_client_id'),
+  ]);
+  return {
+    androidClientId: androidClientId ?? '',
+    webClientId: webClientId ?? '',
+  };
+}
+
+export async function saveGoogleClientIds(ids: {
+  androidClientId: string;
+  webClientId: string;
+}): Promise<void> {
+  await setMetaValue('google_android_client_id', ids.androidClientId.trim());
+  await setMetaValue('google_web_client_id', ids.webClientId.trim());
 }

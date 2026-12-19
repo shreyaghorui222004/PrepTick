@@ -10,13 +10,16 @@ import { MockReviseScreen } from '../screens/MockReviseScreen';
 import { PlacementScreen } from '../screens/PlacementScreen';
 import { CareersScreen } from '../screens/CareersScreen';
 import { ToolsScreen } from '../screens/ToolsScreen';
+import { AuthScreen } from '../screens/AuthScreen';
 import { theme } from '../theme/tokens';
 
 export type RootTabParamList = {
   Tasks:
     | { initialSection?: 'today' | 'focus' | 'habits' | 'tasks' | 'lists' | 'reminders'; nonce?: number }
     | undefined;
-  Revise: undefined;
+  Revise:
+    | { initialMode?: 'quiz' | 'llm' | 'mock'; nonce?: number }
+    | undefined;
   Prep: undefined;
   Careers: undefined;
   Tools: undefined;
@@ -38,7 +41,7 @@ const PrepTickNavTheme = {
 };
 
 export const RootNavigator: React.FC = () => {
-  const { isReady, accentColor } = usePrepTick();
+  const { isReady, accentColor, authUser } = usePrepTick();
   const insets = useSafeAreaInsets();
   const bottomPad = Math.max(insets.bottom, 8);
 
@@ -49,6 +52,10 @@ export const RootNavigator: React.FC = () => {
         <Text style={styles.splashText}>Loading PrepTick...</Text>
       </View>
     );
+  }
+
+  if (!authUser) {
+    return <AuthScreen />;
   }
 
   return (
@@ -70,9 +77,9 @@ export const RootNavigator: React.FC = () => {
             fontWeight: '600',
           },
           tabBarIcon: ({ color, size, focused }) => {
-            let iconName: keyof typeof Ionicons.glyphMap = 'checkbox-outline';
+            let iconName: keyof typeof Ionicons.glyphMap = 'home-outline';
             if (route.name === 'Tasks') {
-              iconName = focused ? 'checkbox' : 'checkbox-outline';
+              iconName = focused ? 'home' : 'home-outline';
             } else if (route.name === 'Revise') {
               iconName = focused ? 'school' : 'school-outline';
             } else if (route.name === 'Prep') {
@@ -86,11 +93,15 @@ export const RootNavigator: React.FC = () => {
           },
         })}
       >
-        <Tab.Screen name="Tasks" component={TasksHubScreen} />
+        <Tab.Screen
+          name="Tasks"
+          component={TasksHubScreen}
+          options={{ tabBarLabel: 'Home' }}
+        />
         <Tab.Screen
           name="Revise"
           component={MockReviseScreen}
-          options={{ tabBarLabel: 'LLM & Mock' }}
+          options={{ tabBarLabel: 'Quiz & Mock' }}
         />
         <Tab.Screen name="Prep" component={PlacementScreen} />
         <Tab.Screen name="Careers" component={CareersScreen} />

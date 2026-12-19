@@ -231,6 +231,24 @@ CREATE TABLE IF NOT EXISTS applications (
   FOREIGN KEY (company_id) REFERENCES companies(id) ON DELETE SET NULL
 );
 
+CREATE TABLE IF NOT EXISTS quiz_attempts (
+  id TEXT PRIMARY KEY NOT NULL,
+  title TEXT NOT NULL,
+  subject TEXT NOT NULL,
+  subtopic TEXT NOT NULL DEFAULT '',
+  format TEXT NOT NULL CHECK (format IN ('mcq', 'written')),
+  question_count INTEGER NOT NULL,
+  correct_count INTEGER NOT NULL DEFAULT 0,
+  total_count INTEGER NOT NULL DEFAULT 0,
+  score_pct INTEGER NOT NULL DEFAULT 0,
+  check_as_you_go INTEGER NOT NULL DEFAULT 1,
+  time_limit_seconds INTEGER,
+  elapsed_seconds INTEGER NOT NULL DEFAULT 0,
+  questions_json TEXT NOT NULL,
+  answers_json TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+
 -- Indexes for fast queries
 CREATE INDEX IF NOT EXISTS idx_tasks_due_date ON tasks(due_date, is_completed);
 CREATE INDEX IF NOT EXISTS idx_tasks_list_id ON tasks(list_id, is_completed);
@@ -245,4 +263,5 @@ CREATE INDEX IF NOT EXISTS idx_llm_questions_cat ON llm_questions(category_num, 
 CREATE INDEX IF NOT EXISTS idx_aptitude_priority ON aptitude_topics(tier, sort_order);
 CREATE INDEX IF NOT EXISTS idx_resources_cat ON resources(category, sort_order);
 CREATE INDEX IF NOT EXISTS idx_applications_stage ON applications(stage, applied_date);
+CREATE INDEX IF NOT EXISTS idx_quiz_attempts_created ON quiz_attempts(created_at DESC);
 `;

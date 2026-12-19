@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -23,6 +23,7 @@ import { ACCENT_PRESETS, theme } from '../theme/tokens';
 import { formatDisplayTime, toLocalDateString, toLocalTimeString } from '../utils/date';
 import { sendTestRoutineNotification } from '../services/notifications';
 import { parseBackupPayload } from '../db/repositories/backupRepo';
+import { GROQ_MODELS, testGroqConnection } from '../services/groqService';
 
 interface SettingsModalProps {
   visible: boolean;
@@ -49,11 +50,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ visible, onClose }
     companies,
     resources,
     applications,
+    quizAttempts,
     routineSettings,
     accentColor,
+    groqApiKey,
+    groqModel,
+    authUser,
     notificationsGranted,
     updateRoutineSettings,
     updateAccentColor,
+    updateGroqConfig,
+    signOutUser,
     requestNotificationPermissions,
     exportBackupJson,
     restoreFromBackup,
@@ -63,6 +70,32 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ visible, onClose }
   const [backupBusy, setBackupBusy] = useState(false);
   const [pasteModalOpen, setPasteModalOpen] = useState(false);
   const [pastedJson, setPastedJson] = useState('');
+  const [draftGroqKey, setDraftGroqKey] = useState(groqApiKey);
+  const [testingGroq, setTestingGroq] = useState(false);
+
+  useEffect(() => {
+    if (visible) {
+      setDraftGroqKey(groqApiKey);
+    }
+  }, [visible, groqApiKey]);
+
+  const handleSaveGroq = async () => {
+    await updateGroqConfig({ apiKey: draftGroqKey, model: groqModel });
+    Alert.alert('Saved', 'Groq API key updated.');
+  };
+
+  const handleTestGroq = async () => {
+    setTestingGroq(true);
+    try {
+      await testGroqConnection(draftGroqKey, groqModel);
+      await updateGroqConfig({ apiKey: draftGroqKey, model: groqModel });
+      Alert.alert('Groq Connected', 'API key verified and saved!');
+    } catch (err) {
+      Alert.alert('Groq Error', err instanceof Error ? err.message : 'Test failed.');
+    } finally {
+      setTestingGroq(false);
+    }
+  };
 
   const handleTimePicked = async (event: DateTimePickerEvent, selected?: Date) => {
     const target = pickingTarget;
@@ -194,6 +227,64 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ visible, onClose }
         </View>
 
         <ScrollView contentContainerStyle={styles.content}>
+          {/* Account Section */}
+          <Text style={styles.sectionLabel}>Account &amp; Sync Profile</Text>
+          <View style={styles.card}>
+            <View style={styles.row}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.rowTitle}>{authUser?.name ?? 'Student'}</Text>
+                <Text style={styles.rowSub}>
+                  {authUser?.provider === 'google'
+                    ? `Google · ${authUser.email}`
+                    : authUser?.email ?? 'Offline Mode'}
+                </Text>
+              </View>
+              <TouchableOpacity
+                style={styles.timePill}
+                onPress={async () => {
+                  onClose();
+                  await signOutUser();
+                }}
+              >
+                <Text style={styles.timePillText}>
+                  {authUser?.provider === 'google' ? 'Sign Out' : 'Connect Google'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          {/* Groq AI Configuration */}
+          <Text style={styles.sectionLabel}>Groq AI (Quiz Generator)</Text>
+          <View style={styles.card}>
+            <Text style={styles.backupSub}>
+              Enter your Groq API key (`gsk_...`) for AI MCQ &amp; Written quiz generation + grading.
+            </Text>
+            <TextInput
+              style={styles.groqInput}
+              placeholder="gsk_..."
+              placeholderTextColor={theme.colors.textMuted}
+              value={draftGroqKey}
+              onChangeText={setDraftGroqKey}
+              secureTextEntry
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+            <View style={styles.groqBtnRow}>
+              <TouchableOpacity style={styles.backupSecondaryBtn} onPress={handleSaveGroq}>
+                <Text style={styles.backupSecondaryText}>Save Key</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.backupSecondaryBtn}
+                onPress={handleTestGroq}
+                disabled={testingGroq || !draftGroqKey.trim()}
+              >
+                <Text style={[styles.backupSecondaryText, { color: accentColor }]}>
+                  {testingGroq ? 'Testing...' : `Test (${GROQ_MODELS[0].id.includes('70b') && groqModel.includes('8b') ? '8B' : '70B'})`}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+
           {/* Accent Color Switcher */}
           <Text style={styles.sectionLabel}>Theme Accent Color</Text>
           <View style={styles.card}>
@@ -345,6 +436,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ visible, onClose }
               ['Aptitude Topics', aptitudeTopics.length],
               ['Resume Prep Questions', resumeQuestions.length],
               ['LLM / GenAI Questions', llmQuestions.length],
+              ['AI Quiz Attempts', quizAttempts.length],
               ['Tracked Companies', companies.length],
               ['Job Applications', applications.length],
               ['Tools & Resources', resources.length],
@@ -652,5 +744,21 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: theme.colors.textPrimary,
     fontFamily: 'monospace',
+  },
+  groqInput: {
+    backgroundColor: theme.colors.background,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    borderRadius: theme.radius.sm,
+    paddingHorizontal: 11,
+    paddingVertical: 9,
+    fontSize: 13.5,
+    color: theme.colors.textPrimary,
+    marginBottom: 8,
+  },
+  groqBtnRow: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingBottom: 12,
   },
 });

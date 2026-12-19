@@ -43,6 +43,7 @@ export const TodayScreen: React.FC<{
     placementQuestions,
     dailyGoals,
     routineSettings,
+    quizAnalytics,
     accentColor,
     isRefreshing,
     refreshAll,
@@ -305,6 +306,31 @@ export const TodayScreen: React.FC<{
 
         {/* Daily 5-Card Revision Queue */}
         <DailyRevisionDeck />
+
+        {/* Quick AI Quiz Shortcut */}
+        <TouchableOpacity
+          style={styles.quizShortcutCard}
+          onPress={() =>
+            navigation.navigate('Revise', {
+              initialMode: 'quiz',
+              nonce: Date.now(),
+            })
+          }
+          activeOpacity={0.85}
+        >
+          <View style={styles.quizShortcutIcon}>
+            <Ionicons name="sparkles" size={18} color="#C9A23F" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.quizShortcutTitle}>Build an AI Quiz (Groq)</Text>
+            <Text style={styles.quizShortcutSub}>
+              {quizAnalytics.totalQuizzes > 0
+                ? `${quizAnalytics.totalQuizzes} quizzes · ${quizAnalytics.overallAccuracyPct}% avg accuracy`
+                : 'Generate MCQ or Written practice quizzes in seconds'}
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={theme.colors.textSecondary} />
+        </TouchableOpacity>
 
         {/* Quick Add */}
         <View style={styles.quickAddRow}>
@@ -611,6 +637,35 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: theme.colors.danger,
+  },
+  quizShortcutCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 11,
+    backgroundColor: theme.colors.surface,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    borderRadius: theme.radius.md,
+    padding: 12,
+    marginBottom: 14,
+  },
+  quizShortcutIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: '#C9A23F22',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  quizShortcutTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: theme.colors.textPrimary,
+  },
+  quizShortcutSub: {
+    fontSize: 12,
+    color: theme.colors.textSecondary,
+    marginTop: 1,
   },
   fab: {
     position: 'absolute',

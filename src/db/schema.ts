@@ -249,6 +249,22 @@ CREATE TABLE IF NOT EXISTS quiz_attempts (
   created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS finance_tasks (
+  id TEXT PRIMARY KEY NOT NULL,
+  day_num INTEGER NOT NULL,
+  week_num INTEGER NOT NULL,
+  module TEXT NOT NULL,
+  topic TEXT NOT NULL,
+  study_task TEXT NOT NULL,
+  practice_task TEXT NOT NULL DEFAULT '',
+  source TEXT NOT NULL DEFAULT '',
+  minutes INTEGER NOT NULL DEFAULT 30,
+  is_completed INTEGER NOT NULL DEFAULT 0,
+  completed_at TEXT,
+  notes TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL
+);
+
 -- Indexes for fast queries
 CREATE INDEX IF NOT EXISTS idx_tasks_due_date ON tasks(due_date, is_completed);
 CREATE INDEX IF NOT EXISTS idx_tasks_list_id ON tasks(list_id, is_completed);
@@ -264,4 +280,5 @@ CREATE INDEX IF NOT EXISTS idx_aptitude_priority ON aptitude_topics(tier, sort_o
 CREATE INDEX IF NOT EXISTS idx_resources_cat ON resources(category, sort_order);
 CREATE INDEX IF NOT EXISTS idx_applications_stage ON applications(stage, applied_date);
 CREATE INDEX IF NOT EXISTS idx_quiz_attempts_created ON quiz_attempts(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_finance_tasks_day ON finance_tasks(week_num, day_num);
 `;

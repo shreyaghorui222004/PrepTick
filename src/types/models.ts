@@ -325,3 +325,19 @@ export interface QuizAttempt {
   answers: QuizAnswerRecord[];
   createdAt: string;
 }
+
+export interface FinanceTaskItem {
+  id: string;
+  dayNum: number;
+  weekNum: number;
+  module: string;
+  topic: string;
+  studyTask: string;
+  practiceTask: string;
+  source: string;
+  minutes: number;
+  isCompleted: boolean;
+  completedAt: string | null;
+  notes: string;
+  updatedAt: string;
+}

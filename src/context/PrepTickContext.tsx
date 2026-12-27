@@ -11,6 +11,7 @@ import {
   seedResumeQuestionsIfNeeded,
   seedSmartFiltersIfNeeded,
   seedSqlSheetIfNeeded,
+  seedFinanceTasksIfNeeded,
 } from '../db/seed';
 import { getAllLists, createList, updateList, deleteList } from '../db/repositories/listsRepo';
 import {
@@ -43,6 +44,7 @@ import {
   saveGroqModel,
   saveRoutineSettings,
 } from '../db/repositories/settingsRepo';
+import { signOutNativeGoogle } from '../services/googleAuth';
 import {
   computeQuizAnalytics,
   deleteQuizAttempt,
@@ -126,6 +128,13 @@ import {
   toggleHabitLogForDate,
 } from '../db/repositories/habitsRepo';
 import {
+  deleteFinanceTask,
+  getAllFinanceTasks,
+  saveCustomFinanceTask,
+  toggleFinanceTaskCompleted,
+  updateFinanceTaskNotes,
+} from '../db/repositories/financeRepo';
+import {
   cancelScheduledNotification,
   getNotificationPermissionStatus,
   initializeNotifications,
@@ -141,6 +150,7 @@ import {
   Company,
   CompanyPriority,
   DailyStudyGoals,
+  FinanceTaskItem,
   JobApplication,
   LlmQuestion,
   PlacementQuestion,
@@ -189,6 +199,7 @@ interface PrepTickContextValue {
   resources: ResourceItem[];
   applications: JobApplication[];
   habits: HabitWithStats[];
+  financeTasks: FinanceTaskItem[];
   stats: StudyStatsSummary | null;
   refreshAll: () => Promise<void>;
   saveTask: (input: TaskInput) => Promise<void>;
@@ -340,6 +351,18 @@ interface PrepTickContextValue {
     reminderTime: string | null;
   }) => Promise<void>;
   removeHabitItem: (id: string) => Promise<void>;
+  toggleFinanceTask: (id: string, nextCompleted: boolean) => Promise<void>;
+  saveFinanceNotes: (id: string, notes: string) => Promise<void>;
+  saveFinanceTaskItem: (input: {
+    id?: string;
+    module: string;
+    topic: string;
+    studyTask: string;
+    practiceTask: string;
+    source: string;
+    minutes: number;
+  }) => Promise<void>;
+  removeFinanceTaskItem: (id: string) => Promise<void>;
 }
 
 const DEFAULT_ROUTINE: RoutineSettings = {
@@ -388,6 +411,7 @@ export const PrepTickProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [resources, setResources] = useState<ResourceItem[]>([]);
   const [applications, setApplications] = useState<JobApplication[]>([]);
   const [habits, setHabits] = useState<HabitWithStats[]>([]);
+  const [financeTasks, setFinanceTasks] = useState<FinanceTaskItem[]>([]);
   const [stats, setStats] = useState<StudyStatsSummary | null>(null);
 
   const loadData = useCallback(async () => {
@@ -410,6 +434,7 @@ export const PrepTickProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       allResources,
       allApplications,
       allHabits,
+      allFinanceTasks,
       allQuizAttempts,
       savedGroqKey,
       savedGroqModel,
@@ -435,6 +460,7 @@ export const PrepTickProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       getAllResources(),
       getAllApplications(),
       getAllHabitsWithStats(),
+      getAllFinanceTasks(),
       getAllQuizAttempts(),
       getGroqApiKey(),
       getGroqModel(),
@@ -460,6 +486,7 @@ export const PrepTickProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     setResources(allResources);
     setApplications(allApplications);
     setHabits(allHabits);
+    setFinanceTasks(allFinanceTasks);
     setQuizAttempts(allQuizAttempts);
     setQuizAnalytics(computeQuizAnalytics(allQuizAttempts));
     setGroqApiKey(savedGroqKey);
@@ -484,6 +511,7 @@ export const PrepTickProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         await seedHabitsIfNeeded();
         await seedLlmQuestionsIfNeeded();
         await seedSmartFiltersIfNeeded();
+        await seedFinanceTasksIfNeeded();
         if (mounted) {
           await loadData();
           setIsReady(true);
@@ -696,6 +724,7 @@ export const PrepTickProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   }, []);
 
   const signOutUser = useCallback(async () => {
+    await signOutNativeGoogle();
     await saveAuthUser(null);
     setAuthUser(null);
   }, []);
@@ -1074,6 +1103,46 @@ export const PrepTickProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     [loadData]
   );
 
+  const toggleFinanceTask = useCallback(
+    async (id: string, nextCompleted: boolean) => {
+      await toggleFinanceTaskCompleted(id, nextCompleted);
+      await loadData();
+    },
+    [loadData]
+  );
+
+  const saveFinanceNotes = useCallback(
+    async (id: string, notes: string) => {
+      await updateFinanceTaskNotes(id, notes);
+      await loadData();
+    },
+    [loadData]
+  );
+
+  const saveFinanceTaskItem = useCallback(
+    async (input: {
+      id?: string;
+      module: string;
+      topic: string;
+      studyTask: string;
+      practiceTask: string;
+      source: string;
+      minutes: number;
+    }) => {
+      await saveCustomFinanceTask(input);
+      await loadData();
+    },
+    [loadData]
+  );
+
+  const removeFinanceTaskItem = useCallback(
+    async (id: string) => {
+      await deleteFinanceTask(id);
+      await loadData();
+    },
+    [loadData]
+  );
+
   return (
     <PrepTickContext.Provider
       value={{
@@ -1103,6 +1172,7 @@ export const PrepTickProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         resources,
         applications,
         habits,
+        financeTasks,
         stats,
         refreshAll,
         saveTask,
@@ -1161,6 +1231,10 @@ export const PrepTickProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         toggleHabitDay,
         saveHabitItem,
         removeHabitItem,
+        toggleFinanceTask,
+        saveFinanceNotes,
+        saveFinanceTaskItem,
+        removeFinanceTaskItem,
       }}
     >
       {children}

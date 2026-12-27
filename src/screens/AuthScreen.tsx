@@ -1,8 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  Image,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -14,75 +13,16 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import * as Google from 'expo-auth-session/providers/google';
+import Constants from 'expo-constants';
 import { Ionicons } from '@expo/vector-icons';
 import { usePrepTick } from '../context/PrepTickContext';
 import { theme } from '../theme/tokens';
-import { fetchGoogleUserProfile, resolveGoogleClientIds } from '../services/googleAuth';
-
-interface GoogleSignInTriggerProps {
-  androidClientId: string;
-  webClientId: string;
-  accentColor: string;
-  onSuccess: (accessToken: string) => void;
-  onError: (message: string) => void;
-}
-
-const GoogleSignInTrigger: React.FC<GoogleSignInTriggerProps> = ({
-  androidClientId,
-  webClientId,
-  accentColor,
-  onSuccess,
-  onError,
-}) => {
-  const [busy, setBusy] = useState(false);
-
-  const [request, response, promptAsync] = Google.useAuthRequest({
-    androidClientId: androidClientId || undefined,
-    webClientId: webClientId || undefined,
-    selectAccount: true,
-  });
-
-  useEffect(() => {
-    if (!response) return;
-    if (response.type === 'success') {
-      const token = response.authentication?.accessToken;
-      if (token) {
-        onSuccess(token);
-      } else {
-        onError('Google sign-in completed without an access token.');
-      }
-      setBusy(false);
-    } else if (response.type === 'error') {
-      onError(response.error?.message ?? 'Google sign-in failed.');
-      setBusy(false);
-    } else {
-      setBusy(false);
-    }
-  }, [response, onSuccess, onError]);
-
-  return (
-    <TouchableOpacity
-      style={[styles.googleBtn, (!request || busy) && { opacity: 0.7 }]}
-      disabled={!request || busy}
-      onPress={() => {
-        setBusy(true);
-        void promptAsync();
-      }}
-      activeOpacity={0.85}
-    >
-      {busy ? (
-        <ActivityIndicator size="small" color="#0B1120" />
-      ) : (
-        <Ionicons name="logo-google" size={20} color="#0B1120" />
-      )}
-      <Text style={styles.googleBtnText}>
-        {busy ? 'Signing in...' : 'Continue with Google'}
-      </Text>
-      <View style={[styles.googleAccentDot, { backgroundColor: accentColor }]} />
-    </TouchableOpacity>
-  );
-};
+import {
+  isNativeGoogleSignInAvailable,
+  resolveGoogleClientIds,
+  signInWithNativeGoogle,
+} from '../services/googleAuth';
+import { BeeMascot } from '../components/BeeMascot';
 
 export const AuthScreen: React.FC = () => {
   const {
@@ -93,8 +33,9 @@ export const AuthScreen: React.FC = () => {
   } = usePrepTick();
 
   const resolvedIds = resolveGoogleClientIds(googleClientIds);
-  const hasGoogleConfig =
-    Boolean(resolvedIds.androidClientId) || Boolean(resolvedIds.webClientId);
+  const isExpoGo = Constants.appOwnership === 'expo';
+  const nativeAvailable = isNativeGoogleSignInAvailable();
+  const hasGoogleConfig = Boolean(resolvedIds.webClientId);
 
   const [setupOpen, setSetupOpen] = useState(false);
   const [draftAndroidId, setDraftAndroidId] = useState(resolvedIds.androidClientId);
@@ -102,15 +43,17 @@ export const AuthScreen: React.FC = () => {
   const [loadingProfile, setLoadingProfile] = useState(false);
   const [guestName, setGuestName] = useState('');
 
-  const handleGoogleAccessToken = async (token: string) => {
+  const handleNativeGoogleSignIn = async () => {
     setLoadingProfile(true);
     try {
-      const profile = await fetchGoogleUserProfile(token);
-      await signInUser(profile);
+      const profile = await signInWithNativeGoogle(resolvedIds.webClientId);
+      if (profile) {
+        await signInUser(profile);
+      }
     } catch (err) {
       Alert.alert(
         'Google Sign-In Error',
-        err instanceof Error ? err.message : 'Unable to fetch Google profile.'
+        err instanceof Error ? err.message : 'Unable to sign in with Google.'
       );
     } finally {
       setLoadingProfile(false);
@@ -129,14 +72,25 @@ export const AuthScreen: React.FC = () => {
   };
 
   const handleSaveClientIds = async () => {
+    const cleanAndroid = draftAndroidId.trim();
+    const cleanWeb = draftWebId.trim();
+    if (!cleanWeb) {
+      Alert.alert(
+        'Web Client ID Required',
+        'Please paste your Google Web application OAuth Client ID (ending in .apps.googleusercontent.com).'
+      );
+      return;
+    }
     await updateGoogleClientIds({
-      androidClientId: draftAndroidId.trim(),
-      webClientId: draftWebId.trim(),
+      androidClientId: cleanAndroid,
+      webClientId: cleanWeb,
     });
     setSetupOpen(false);
     Alert.alert(
       'Google OAuth Saved',
-      'You can now tap Continue with Google to sign in.'
+      nativeAvailable
+        ? 'You can now tap Continue with Google to sign in.'
+        : 'Saved locally! Native Google Sign-In works in the installed PrepTick APK.'
     );
   };
 
@@ -151,10 +105,7 @@ export const AuthScreen: React.FC = () => {
           keyboardShouldPersistTaps="handled"
         >
           <View style={styles.heroCard}>
-            <Image
-              source={require('../../assets/icon.png')}
-              style={styles.appLogo}
-            />
+            <BeeMascot size={82} />
             <Text style={styles.brand}>PrepTick</Text>
             <Text style={styles.tagline}>
               Placements · AI Quizzes · DSA, SQL, Aptitude &amp; LLM Prep
@@ -184,19 +135,32 @@ export const AuthScreen: React.FC = () => {
               Connect your Google account for your profile, or continue offline anytime.
             </Text>
 
+            {(isExpoGo || !nativeAvailable) && (
+              <View style={styles.expoGoNotice}>
+                <Ionicons name="information-circle-outline" size={16} color="#FBBF24" />
+                <Text style={styles.expoGoNoticeText}>
+                  {isExpoGo
+                    ? 'Running in Expo Go: Native Google Sign-In requires the standalone PrepTick APK (com.preptick.app). Use offline mode in Expo Go.'
+                    : 'Native Google Sign-In module is only bundled in the APK build. Rebuild APK to enable Google Sign-In.'}
+                </Text>
+              </View>
+            )}
+
             {loadingProfile ? (
               <View style={styles.loadingPill}>
                 <ActivityIndicator size="small" color={accentColor} />
-                <Text style={styles.loadingText}>Loading Google profile...</Text>
+                <Text style={styles.loadingText}>Signing in with Google...</Text>
               </View>
             ) : hasGoogleConfig ? (
-              <GoogleSignInTrigger
-                androidClientId={resolvedIds.androidClientId}
-                webClientId={resolvedIds.webClientId}
-                accentColor={accentColor}
-                onSuccess={handleGoogleAccessToken}
-                onError={(msg) => Alert.alert('Google Sign-In', msg)}
-              />
+              <TouchableOpacity
+                style={[styles.googleBtn, !nativeAvailable && { opacity: 0.65 }]}
+                onPress={handleNativeGoogleSignIn}
+                activeOpacity={0.85}
+              >
+                <Ionicons name="logo-google" size={20} color="#0B1120" />
+                <Text style={styles.googleBtnText}>Continue with Google</Text>
+                <View style={[styles.googleAccentDot, { backgroundColor: accentColor }]} />
+              </TouchableOpacity>
             ) : (
               <TouchableOpacity
                 style={styles.googleBtn}
@@ -274,32 +238,32 @@ export const AuthScreen: React.FC = () => {
                 1. Open Google Cloud Console → APIs &amp; Services → Credentials → Create OAuth Client ID.
               </Text>
               <Text style={styles.guideStep}>
-                2. Choose <Text style={styles.bold}>Android</Text> with package name:{' '}
-                <Text style={styles.codeText}>com.preptick.app</Text> and your EAS SHA-1 fingerprint (from `eas credentials -p android`).
+                2. Create an <Text style={styles.bold}>Android</Text> client with package{' '}
+                <Text style={styles.codeText}>com.preptick.app</Text> and your EAS SHA-1 fingerprint (`eas credentials -p android`).
               </Text>
               <Text style={styles.guideStep}>
-                3. Paste the generated Android Client ID below (or in `app.json` before building APK).
+                3. Also create a <Text style={styles.bold}>Web application</Text> client in the same project and paste its Client ID below (used by the native Android Google SDK).
               </Text>
             </View>
 
-            <Text style={styles.fieldLabel}>Android OAuth Client ID</Text>
-            <TextInput
-              style={styles.fieldInput}
-              placeholder="xxxxxxxxxx-xxxxxxxxxxxxxxxx.apps.googleusercontent.com"
-              placeholderTextColor={theme.colors.textMuted}
-              value={draftAndroidId}
-              onChangeText={setDraftAndroidId}
-              autoCapitalize="none"
-              autoCorrect={false}
-            />
-
-            <Text style={styles.fieldLabel}>Web Client ID (optional, for Web/Expo)</Text>
+            <Text style={styles.fieldLabel}>Web Client ID (Required for Native Android SDK)</Text>
             <TextInput
               style={styles.fieldInput}
               placeholder="xxxxxxxxxx-xxxxxxxxxxxxxxxx.apps.googleusercontent.com"
               placeholderTextColor={theme.colors.textMuted}
               value={draftWebId}
               onChangeText={setDraftWebId}
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+
+            <Text style={styles.fieldLabel}>Android OAuth Client ID (Reference)</Text>
+            <TextInput
+              style={styles.fieldInput}
+              placeholder="xxxxxxxxxx-xxxxxxxxxxxxxxxx.apps.googleusercontent.com"
+              placeholderTextColor={theme.colors.textMuted}
+              value={draftAndroidId}
+              onChangeText={setDraftAndroidId}
               autoCapitalize="none"
               autoCorrect={false}
             />
@@ -320,6 +284,9 @@ const styles = StyleSheet.create({
     padding: 20,
     justifyContent: 'center',
     gap: 18,
+    width: '100%',
+    maxWidth: 500,
+    alignSelf: 'center',
   },
   heroCard: {
     backgroundColor: theme.colors.surface,
@@ -386,6 +353,23 @@ const styles = StyleSheet.create({
     marginTop: 3,
     marginBottom: 14,
     lineHeight: 18,
+  },
+  expoGoNotice: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    backgroundColor: 'rgba(251, 191, 36, 0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(251, 191, 36, 0.35)',
+    borderRadius: theme.radius.sm,
+    padding: 10,
+    marginBottom: 12,
+  },
+  expoGoNoticeText: {
+    flex: 1,
+    fontSize: 12,
+    color: '#FDE68A',
+    lineHeight: 17,
   },
   googleBtn: {
     flexDirection: 'row',

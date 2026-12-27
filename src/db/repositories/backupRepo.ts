@@ -142,6 +142,21 @@ const TABLE_COLUMNS: Record<string, readonly string[]> = {
     'answers_json',
     'created_at',
   ],
+  finance_tasks: [
+    'id',
+    'day_num',
+    'week_num',
+    'module',
+    'topic',
+    'study_task',
+    'practice_task',
+    'source',
+    'minutes',
+    'is_completed',
+    'completed_at',
+    'notes',
+    'updated_at',
+  ],
 };
 
 const INSERT_ORDER = [
@@ -164,6 +179,7 @@ const INSERT_ORDER = [
   'resources',
   'applications',
   'quiz_attempts',
+  'finance_tasks',
 ] as const;
 
 const DELETE_ORDER = [...INSERT_ORDER].reverse();

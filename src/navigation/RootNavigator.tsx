@@ -15,7 +15,7 @@ import { theme } from '../theme/tokens';
 
 export type RootTabParamList = {
   Tasks:
-    | { initialSection?: 'today' | 'focus' | 'habits' | 'tasks' | 'lists' | 'reminders'; nonce?: number }
+    | { initialSection?: 'focus' | 'habits' | 'quiz' | 'todo'; nonce?: number }
     | undefined;
   Revise:
     | { initialMode?: 'quiz' | 'llm' | 'mock'; nonce?: number }

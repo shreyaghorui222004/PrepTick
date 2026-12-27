@@ -187,7 +187,7 @@ export const TodayScreen: React.FC<{
                   onOpenReminders();
                 } else {
                   navigation.navigate('Tasks', {
-                    initialSection: 'reminders',
+                    initialSection: 'focus',
                     nonce: Date.now(),
                   });
                 }

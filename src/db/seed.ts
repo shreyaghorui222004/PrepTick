@@ -7,6 +7,7 @@ import { SEED_APTITUDE_TOPICS } from '../data/seedAptitude';
 import { SEED_RESOURCES } from '../data/seedResources';
 import { SEED_SQL_SHEET } from '../data/seedSqlSheet';
 import { SEED_LLM_QUESTIONS } from '../data/seedLlmQuestions';
+import { SEED_FINANCE_TASKS } from '../data/seedFinanceTasks';
 
 /**
  * Seeds default placement-prep lists, tags, routine settings, and starter tasks
@@ -725,6 +726,51 @@ export async function seedSmartFiltersIfNeeded(): Promise<void> {
 
     await db.runAsync(
       `INSERT OR REPLACE INTO app_meta (key, value) VALUES ('smart_filters_seeded', '1')`
+    );
+  });
+}
+
+/**
+ * Seeds the 90-day Personal Finance & Investing To-Do curriculum once.
+ */
+export async function seedFinanceTasksIfNeeded(): Promise<void> {
+  const db = await getDb();
+  const row = await db.getFirstAsync<{ value: string }>(
+    `SELECT value FROM app_meta WHERE key = 'finance_seeded'`
+  );
+  if (row?.value === '1') {
+    return;
+  }
+
+  const now = new Date().toISOString();
+  await db.withTransactionAsync(async () => {
+    const stmt = await db.prepareAsync(
+      `INSERT OR IGNORE INTO finance_tasks (
+        id, day_num, week_num, module, topic, study_task, practice_task,
+        source, minutes, is_completed, completed_at, notes, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, '', ?)`
+    );
+    try {
+      for (const item of SEED_FINANCE_TASKS) {
+        await stmt.executeAsync([
+          item.id,
+          item.dayNum,
+          item.weekNum,
+          item.module,
+          item.topic,
+          item.studyTask,
+          item.practiceTask,
+          item.source,
+          item.minutes,
+          now,
+        ]);
+      }
+    } finally {
+      await stmt.finalizeAsync();
+    }
+
+    await db.runAsync(
+      `INSERT OR REPLACE INTO app_meta (key, value) VALUES ('finance_seeded', '1')`
     );
   });
 }

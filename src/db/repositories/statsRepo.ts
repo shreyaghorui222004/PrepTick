@@ -5,6 +5,7 @@ import { addDaysToDateString, toLocalDateString } from '../../utils/date';
 export interface DailyStudyPoint {
   dateStr: string;
   label: string;
+  seconds: number;
   minutes: number;
   questionsSolved: number;
   tasksDone: number;
@@ -167,11 +168,13 @@ export async function getStudyStatsSummary(): Promise<StudyStatsSummary> {
   let weekMinutes = 0;
   for (let offset = -6; offset <= 0; offset++) {
     const dStr = addDaysToDateString(todayStr, offset);
-    const mins = Math.round((secondsByDate.get(dStr) ?? 0) / 60);
+    const secs = secondsByDate.get(dStr) ?? 0;
+    const mins = Math.round(secs / 60);
     weekMinutes += mins;
     dailyPoints.push({
       dateStr: dStr,
       label: offset === 0 ? 'Today' : shortWeekdayLabel(dStr),
+      seconds: secs,
       minutes: mins,
       questionsSolved: solvedByDate.get(dStr) ?? 0,
       tasksDone: tasksDoneByDate.get(dStr) ?? 0,

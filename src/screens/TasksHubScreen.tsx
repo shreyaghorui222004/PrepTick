@@ -5,29 +5,26 @@ import { RouteProp, useRoute } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { usePrepTick } from '../context/PrepTickContext';
 import { theme } from '../theme/tokens';
-import { toLocalDateString } from '../utils/date';
-import { TodayScreen } from './TodayScreen';
 import { FocusScreen } from './FocusScreen';
 import { HabitsView } from '../components/HabitsView';
-import { TasksScreen } from './TasksScreen';
-import { ListsScreen } from './ListsScreen';
-import { RemindersScreen } from './RemindersScreen';
+import { QuizView } from '../components/QuizView';
+import { FinanceTodoView } from '../components/FinanceTodoView';
 import { SettingsModal } from '../components/SettingsModal';
+import { BeeMascot } from '../components/BeeMascot';
 import { RootTabParamList } from '../navigation/RootNavigator';
 
-type HubSection = 'today' | 'focus' | 'habits' | 'tasks' | 'lists' | 'reminders';
+type HubSection = 'focus' | 'habits' | 'quiz' | 'todo';
 
 export const TasksHubScreen: React.FC = () => {
-  const { tasks, habits, accentColor, authUser } = usePrepTick();
+  const { habits, quizAnalytics, financeTasks, accentColor, authUser } = usePrepTick();
   const route = useRoute<RouteProp<RootTabParamList, 'Tasks'>>();
   const [section, setSection] = useState<HubSection>(
-    route.params?.initialSection ?? 'today'
+    route.params?.initialSection ?? 'focus'
   );
   const [settingsOpen, setSettingsOpen] = useState(false);
 
-  const todayStr = toLocalDateString();
-  const dueTodayCount = tasks.filter((t) => !t.isCompleted && t.dueDate && t.dueDate <= todayStr).length;
   const habitsLeftCount = habits.filter((h) => !h.doneToday).length;
+  const financeDoneCount = financeTasks.filter((t) => t.isCompleted).length;
 
   useEffect(() => {
     if (route.params?.initialSection) {
@@ -39,14 +36,9 @@ export const TasksHubScreen: React.FC = () => {
     <SafeAreaView style={styles.safe} edges={['top']}>
       <View style={styles.topBar}>
         <View style={styles.brandLeft}>
-          {authUser?.avatarUrl ? (
+          <BeeMascot size={36} />
+          {authUser?.avatarUrl && (
             <Image source={{ uri: authUser.avatarUrl }} style={styles.avatarImg} />
-          ) : (
-            <View style={[styles.avatarFallback, { backgroundColor: `${accentColor}26`, borderColor: accentColor }]}>
-              <Text style={[styles.avatarInitial, { color: accentColor }]}>
-                {(authUser?.name?.[0] ?? 'P').toUpperCase()}
-              </Text>
-            </View>
           )}
           <View>
             <Text style={styles.brandTitle}>
@@ -55,7 +47,7 @@ export const TasksHubScreen: React.FC = () => {
                 : 'PrepTick Home'}
             </Text>
             <Text style={styles.brandSub}>
-              {dueTodayCount} due today · {habitsLeftCount} habits left
+              {habitsLeftCount} habits · {financeDoneCount}/{financeTasks.length} finance · {quizAnalytics.totalQuizzes} quizzes
             </Text>
           </View>
         </View>
@@ -73,12 +65,10 @@ export const TasksHubScreen: React.FC = () => {
         <View style={styles.segmentBar}>
           {(
             [
-              { key: 'today', label: 'Today' },
               { key: 'focus', label: 'Focus' },
               { key: 'habits', label: 'Habits' },
-              { key: 'tasks', label: 'Tasks' },
-              { key: 'lists', label: 'Lists' },
-              { key: 'reminders', label: 'Alerts' },
+              { key: 'quiz', label: 'Quiz' },
+              { key: 'todo', label: 'Finance' },
             ] as Array<{ key: HubSection; label: string }>
           ).map((item) => {
             const active = section === item.key;
@@ -103,18 +93,10 @@ export const TasksHubScreen: React.FC = () => {
       </View>
 
       <View style={styles.body}>
-        {section === 'today' && (
-          <TodayScreen
-            embedded
-            onOpenReminders={() => setSection('reminders')}
-            onOpenHabits={() => setSection('habits')}
-          />
-        )}
         {section === 'focus' && <FocusScreen embedded />}
         {section === 'habits' && <HabitsView />}
-        {section === 'tasks' && <TasksScreen embedded />}
-        {section === 'lists' && <ListsScreen embedded />}
-        {section === 'reminders' && <RemindersScreen embedded />}
+        {section === 'quiz' && <QuizView />}
+        {section === 'todo' && <FinanceTodoView />}
       </View>
 
       <SettingsModal visible={settingsOpen} onClose={() => setSettingsOpen(false)} />

@@ -36,14 +36,20 @@
       "expo-notifications",
       "@react-native-community/datetimepicker",
       "expo-sharing",
-      "expo-web-browser"
+      "expo-web-browser",
+      [
+        "@react-native-google-signin/google-signin",
+        {
+          "iosUrlScheme": "com.googleusercontent.apps.1012653614284-ukq24k2stvfr6b6jq4c3n4c00b59u3o2"
+        }
+      ]
     ],
     "web": {
       "favicon": "./assets/favicon.png"
     },
     "extra": {
-      "googleAndroidClientId": "",
-      "googleWebClientId": "",
+      "googleAndroidClientId": "1012653614284-ukq24k2stvfr6b6jq4c3n4c00b59u3o2.apps.googleusercontent.com",
+      "googleWebClientId": "1012653614284-u9usv7mnfcq5o8lqhqg9982ru43juft3.apps.googleusercontent.com",
       "eas": {
         "projectId": "46dd3fcf-83ce-4426-810e-ddb2784dd9d0"
       }

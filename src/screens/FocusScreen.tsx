@@ -19,7 +19,7 @@ import {
   cancelScheduledNotification,
   scheduleFocusCompleteNotification,
 } from '../services/notifications';
-import { toLocalDateString } from '../utils/date';
+import { parseLocalDate, toLocalDateString } from '../utils/date';
 import { CircularRing } from '../components/CircularRing';
 import { StudyGoalModal } from '../components/StudyGoalModal';
 import { EmptyState } from '../components/EmptyState';
@@ -52,11 +52,36 @@ function formatDurationBadge(seconds: number): string {
   return `${mins}m`;
 }
 
-function formatBarTop(minutes: number): string {
-  if (minutes === 0) return '0';
-  if (minutes < 60) return `${minutes}m`;
-  const hrs = (minutes / 60).toFixed(1).replace(/\.0$/, '');
+function formatBarTop(seconds: number): string {
+  if (seconds <= 0) return '0h';
+  const mins = Math.round(seconds / 60);
+  if (mins === 0) return '<1m';
+  if (mins < 60) return `${mins}m`;
+  const hrs = (seconds / 3600).toFixed(1).replace(/\.0$/, '');
   return `${hrs}h`;
+}
+
+function formatDayHoursLabel(seconds: number): string {
+  const hrs = (seconds / 3600).toFixed(2);
+  if (seconds <= 0) return '0.00 hrs';
+  return `${hrs} hrs · ${formatDurationBadge(seconds)}`;
+}
+
+function formatShortMonthDay(dateStr: string): string {
+  return parseLocalDate(dateStr).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+  });
+}
+
+function formatDayNumber(dateStr: string): string {
+  const parts = dateStr.split('-');
+  return String(Number(parts[2] ?? '0'));
+}
+
+function formatWeekdayFull(dateStr: string, todayStr: string): string {
+  if (dateStr === todayStr) return 'Today';
+  return parseLocalDate(dateStr).toLocaleDateString('en-US', { weekday: 'short' });
 }
 
 export const FocusScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
@@ -106,6 +131,13 @@ export const FocusScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false
     () => dailyPoints.reduce((acc, d) => acc + d.tasksDone, 0),
     [dailyPoints]
   );
+
+  const weekRangeLabel = useMemo(() => {
+    if (dailyPoints.length === 0) return 'Last 7 days';
+    const first = formatShortMonthDay(dailyPoints[0].dateStr);
+    const last = formatShortMonthDay(dailyPoints[dailyPoints.length - 1].dateStr);
+    return `${first} – ${last}`;
+  }, [dailyPoints]);
 
   const maxWeekMinutes = useMemo(
     () => Math.max(30, ...dailyPoints.map((d) => d.minutes)),
@@ -529,7 +561,9 @@ export const FocusScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false
           <View style={styles.weekHeader}>
             <View>
               <Text style={styles.goalTitle}>Week Study Analytics</Text>
-              <Text style={styles.weekSub}>Last 7 days · Focus time &amp; output</Text>
+              <Text style={styles.weekSub}>
+                {weekRangeLabel} · Daily focus hours &amp; dates
+              </Text>
             </View>
             <TouchableOpacity
               style={styles.goalEditBtn}
@@ -544,9 +578,9 @@ export const FocusScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false
           <View style={styles.weekKpis}>
             <View style={styles.weekKpiBox}>
               <Text style={[styles.weekKpiVal, { color: accentColor }]}>
-                {formatDurationBadge(weekMinutes * 60)}
+                {(weekMinutes / 60).toFixed(1)}h
               </Text>
-              <Text style={styles.weekKpiLabel}>7d Focus</Text>
+              <Text style={styles.weekKpiLabel}>Week Hours</Text>
             </View>
             <View style={styles.weekKpiBox}>
               <Text style={styles.weekKpiVal}>
@@ -568,14 +602,14 @@ export const FocusScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false
             </View>
           </View>
 
-          {/* 7-Day Bar Chart */}
+          {/* 7-Day Bar Chart with Dates */}
           <View style={styles.chartArea}>
             {dailyPoints.map((pt) => {
               const isToday = pt.dateStr === todayStr;
               const pct = Math.max(5, Math.round((pt.minutes / maxWeekMinutes) * 100));
               return (
                 <View key={pt.dateStr} style={styles.barCol}>
-                  <Text style={styles.barTopValue}>{formatBarTop(pt.minutes)}</Text>
+                  <Text style={styles.barTopValue}>{formatBarTop(pt.seconds)}</Text>
                   <View style={styles.barTrack}>
                     <View
                       style={[
@@ -583,7 +617,7 @@ export const FocusScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false
                         {
                           height: `${pct}%`,
                           backgroundColor:
-                            pt.minutes > 0
+                            pt.seconds > 0
                               ? isToday
                                 ? accentColor
                                 : `${accentColor}99`
@@ -598,12 +632,56 @@ export const FocusScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false
                       isToday && { color: accentColor, fontWeight: '800' },
                     ]}
                   >
-                    {pt.label}
+                    {pt.label === 'Today' ? 'Today' : pt.label}
                   </Text>
-                  <Text style={styles.barSubCount}>
-                    {pt.questionsSolved + pt.tasksDone > 0
-                      ? `+${pt.questionsSolved + pt.tasksDone}`
-                      : '·'}
+                  <Text style={styles.barDateText}>{formatDayNumber(pt.dateStr)}</Text>
+                </View>
+              );
+            })}
+          </View>
+
+          {/* Every Day in Week Breakdown (Date + Total Focus Hours) */}
+          <View style={styles.dayBreakdownWrap}>
+            <Text style={styles.dayBreakdownTitle}>Daily Focus Hours ({weekRangeLabel})</Text>
+            {[...dailyPoints].reverse().map((pt) => {
+              const isToday = pt.dateStr === todayStr;
+              const dayGoalSecs = Math.max(60, dailyGoals.focusMinutesGoal * 60);
+              const ratio = Math.min(1, pt.seconds / dayGoalSecs);
+              return (
+                <View key={`row_${pt.dateStr}`} style={styles.dayBreakdownRow}>
+                  <View style={styles.dayDateCol}>
+                    <Text
+                      style={[
+                        styles.dayDateMain,
+                        isToday && { color: accentColor, fontWeight: '800' },
+                      ]}
+                    >
+                      {formatShortMonthDay(pt.dateStr)}
+                    </Text>
+                    <Text style={styles.dayDateSub}>
+                      {formatWeekdayFull(pt.dateStr, todayStr)}
+                    </Text>
+                  </View>
+
+                  <View style={styles.dayBarTrack}>
+                    <View
+                      style={[
+                        styles.dayBarFill,
+                        {
+                          width: `${pt.seconds > 0 ? Math.max(4, Math.round(ratio * 100)) : 0}%`,
+                          backgroundColor: ratio >= 1 ? theme.colors.success : accentColor,
+                        },
+                      ]}
+                    />
+                  </View>
+
+                  <Text
+                    style={[
+                      styles.dayHoursVal,
+                      pt.seconds > 0 && { color: theme.colors.textPrimary },
+                    ]}
+                  >
+                    {formatDayHoursLabel(pt.seconds)}
                   </Text>
                 </View>
               );
@@ -1089,16 +1167,67 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   barLabel: {
-    fontSize: 11,
+    fontSize: 10.5,
     fontWeight: '600',
     color: theme.colors.textSecondary,
     marginTop: 5,
   },
-  barSubCount: {
+  barDateText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#34D399',
+    color: theme.colors.textMuted,
     marginTop: 1,
+  },
+  dayBreakdownWrap: {
+    borderTopWidth: 1,
+    borderTopColor: theme.colors.border,
+    paddingTop: 12,
+    marginBottom: 12,
+    gap: 8,
+  },
+  dayBreakdownTitle: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: theme.colors.textSecondary,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    marginBottom: 2,
+  },
+  dayBreakdownRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  dayDateCol: {
+    width: 78,
+  },
+  dayDateMain: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: theme.colors.textPrimary,
+  },
+  dayDateSub: {
+    fontSize: 10.5,
+    color: theme.colors.textMuted,
+  },
+  dayBarTrack: {
+    flex: 1,
+    height: 7,
+    backgroundColor: theme.colors.background,
+    borderRadius: 4,
+    overflow: 'hidden',
+  },
+  dayBarFill: {
+    height: '100%',
+    borderRadius: 4,
+  },
+  dayHoursVal: {
+    minWidth: 96,
+    textAlign: 'right',
+    fontSize: 12,
+    fontWeight: '700',
+    color: theme.colors.textMuted,
+    fontVariant: ['tabular-nums'],
   },
   ringsRow: {
     flexDirection: 'row',

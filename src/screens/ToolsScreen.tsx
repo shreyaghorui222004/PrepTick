@@ -202,7 +202,7 @@ export const ToolsScreen: React.FC = () => {
             onPress={() => setSegment('tools')}
           >
             <Text style={[styles.segmentText, segment === 'tools' && styles.segmentTextActive]}>
-              Tools & Resources
+              Tools &amp; Resources
             </Text>
           </TouchableOpacity>
           <TouchableOpacity

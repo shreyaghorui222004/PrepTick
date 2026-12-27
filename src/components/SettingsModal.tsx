@@ -164,6 +164,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ visible, onClose }
         `• Aptitude: ${summary.aptitude_topics ?? 0}`,
         `• Resume Qs: ${summary.resume_questions ?? 0}`,
         `• LLM Qs: ${summary.llm_questions ?? 0}`,
+        `• AI Quizzes: ${summary.quiz_attempts ?? 0}`,
+        `• Finance To-Do: ${summary.finance_tasks ?? 0}`,
         `• Companies: ${summary.companies ?? 0}`,
         `• Applications: ${summary.applications ?? 0}`,
       ].join('\n');

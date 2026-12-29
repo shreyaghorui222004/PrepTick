@@ -627,7 +627,7 @@ const styles = StyleSheet.create({
   },
   cardPrepared: {
     opacity: 0.72,
-    backgroundColor: '#0F172A',
+    backgroundColor: '#111218',
   },
   cardRow: {
     flexDirection: 'row',

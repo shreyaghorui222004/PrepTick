@@ -21,14 +21,53 @@ import {
 } from '../types/models';
 import { theme } from '../theme/tokens';
 import { CompanyLogo } from '../components/CompanyLogo';
+import { GlossyBackground } from '../components/GlossyBackground';
 import { EmptyState } from '../components/EmptyState';
 
 type PriorityFilter = 'All' | CompanyPriority;
 type TrackFilter = 'All' | 'Bookmarked' | 'Applied' | 'Not Applied';
 type SortMode = 'priority' | 'package' | 'az';
+type CompanySizeTier = 'Large Company' | 'Mid / Growing Startup' | 'Small Startup';
+type SizeFilter = 'All' | CompanySizeTier;
+
+const SIZE_TIERS: CompanySizeTier[] = [
+  'Large Company',
+  'Mid / Growing Startup',
+  'Small Startup',
+];
+
+const SIZE_TIER_STYLE: Record<CompanySizeTier, { color: string; bg: string }> = {
+  'Large Company': { color: '#38BDF8', bg: '#152530' },
+  'Mid / Growing Startup': { color: '#EA8C3A', bg: '#2B1F16' },
+  'Small Startup': { color: '#A78BFA', bg: '#221C35' },
+};
+
+function getCompanySizeTier(c: Company): CompanySizeTier {
+  const t = c.companyType;
+  if (
+    t === 'Global product company' ||
+    t === 'Large Indian company' ||
+    t === 'IT services / consulting' ||
+    t === 'BPO / operations' ||
+    t === 'Quant / trading firm' ||
+    t === 'Large Company'
+  ) {
+    return 'Large Company';
+  }
+  if (t === 'Founders, Inc. startup' || t === 'Small Startup') {
+    return 'Small Startup';
+  }
+  if (t === 'Mid / Growing Startup') {
+    return 'Mid / Growing Startup';
+  }
+  return c.ctcMaxLpa >= 10 ? 'Mid / Growing Startup' : 'Small Startup';
+}
 
 const COMPANY_TYPES = [
   'All',
+  'Large Company',
+  'Mid / Growing Startup',
+  'Small Startup',
   'Global product company',
   'Indian startup / scale-up',
   'Quant / trading firm',
@@ -53,16 +92,17 @@ const APP_STATUSES: ApplicationStatus[] = [
 ];
 
 const APP_STATUS_STYLE: Record<ApplicationStatus, { color: string; bg: string }> = {
-  'Not Applied': { color: '#94A3B8', bg: '#1E293B' },
-  Applied: { color: '#A5B4FC', bg: '#1E2448' },
-  Interview: { color: '#FBBF24', bg: '#451A03' },
-  Offer: { color: '#34D399', bg: '#064E3B' },
-  Rejected: { color: '#F87171', bg: '#450A0A' },
+  'Not Applied': { color: '#9EA3B0', bg: '#1F2029' },
+  Applied: { color: '#FDBA74', bg: '#2B1F16' },
+  Interview: { color: '#FBBF24', bg: '#2D1D0D' },
+  Offer: { color: '#34D399', bg: '#12291C' },
+  Rejected: { color: '#F87171', bg: '#2E1418' },
 };
 
 export const CareersScreen: React.FC = () => {
   const {
     companies,
+    accentColor,
     isRefreshing,
     refreshAll,
     setCompanyPriority,
@@ -73,6 +113,7 @@ export const CareersScreen: React.FC = () => {
   } = usePrepTick();
 
   const [search, setSearch] = useState('');
+  const [sizeFilter, setSizeFilter] = useState<SizeFilter>('All');
   const [priorityFilter, setPriorityFilter] = useState<PriorityFilter>('All');
   const [typeFilter, setTypeFilter] = useState<string>('All');
   const [trackFilter, setTrackFilter] = useState<TrackFilter>('All');
@@ -84,7 +125,7 @@ export const CareersScreen: React.FC = () => {
 
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [newName, setNewName] = useState('');
-  const [newType, setNewType] = useState('Global product company');
+  const [newType, setNewType] = useState('Mid / Growing Startup');
   const [newDomain, setNewDomain] = useState('');
   const [newCtc, setNewCtc] = useState('');
   const [newPriority, setNewPriority] = useState<CompanyPriority>('High');
@@ -95,25 +136,33 @@ export const CareersScreen: React.FC = () => {
     let medium = 0;
     let low = 0;
     let applied = 0;
+    const sizeCounts: Record<CompanySizeTier, number> = {
+      'Large Company': 0,
+      'Mid / Growing Startup': 0,
+      'Small Startup': 0,
+    };
     for (const c of companies) {
       if (c.priority === 'High') high += 1;
       else if (c.priority === 'Medium') medium += 1;
       else low += 1;
       if (c.applicationStatus !== 'Not Applied') applied += 1;
+      sizeCounts[getCompanySizeTier(c)] += 1;
     }
-    return { high, medium, low, applied };
+    return { high, medium, low, applied, sizeCounts };
   }, [companies]);
 
   const filteredCompanies = useMemo(() => {
     const q = search.trim().toLowerCase();
     const list = companies.filter((c) => {
+      if (sizeFilter !== 'All' && getCompanySizeTier(c) !== sizeFilter) return false;
       if (priorityFilter !== 'All' && c.priority !== priorityFilter) return false;
       if (typeFilter !== 'All' && c.companyType !== typeFilter) return false;
       if (trackFilter === 'Bookmarked' && !c.isBookmarked) return false;
       if (trackFilter === 'Applied' && c.applicationStatus === 'Not Applied') return false;
       if (trackFilter === 'Not Applied' && c.applicationStatus !== 'Not Applied') return false;
       if (q) {
-        const hay = `${c.name} ${c.companyType} ${c.domain} ${c.ctcLabel} ${c.notes}`.toLowerCase();
+        const tierLabel = getCompanySizeTier(c);
+        const hay = `${c.name} ${tierLabel} ${c.companyType} ${c.domain} ${c.ctcLabel} ${c.notes}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -137,7 +186,7 @@ export const CareersScreen: React.FC = () => {
     }
 
     return sorted;
-  }, [companies, search, priorityFilter, typeFilter, trackFilter, sortMode]);
+  }, [companies, search, sizeFilter, priorityFilter, typeFilter, trackFilter, sortMode]);
 
   const openCompanyModal = (c: Company) => {
     setEditingCompany(c);
@@ -173,6 +222,7 @@ export const CareersScreen: React.FC = () => {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
+      <GlossyBackground />
       <View style={styles.header}>
         <View>
           <Text style={styles.screenTitle}>Careers</Text>
@@ -207,8 +257,50 @@ export const CareersScreen: React.FC = () => {
         )}
       </View>
 
-      {/* Priority + Tracking + Sort Filter Row */}
+      {/* Size Tier + Priority + Tracking + Sort Filter Row */}
       <View style={styles.filtersWrap}>
+        {/* Company Size Tier Strip: Large Company | Mid/Growing Startup | Small Startup */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={[styles.filterRow, { marginBottom: 8 }]}
+        >
+          <TouchableOpacity
+            style={[
+              styles.chip,
+              sizeFilter === 'All' && { backgroundColor: accentColor, borderColor: accentColor },
+            ]}
+            onPress={() => setSizeFilter('All')}
+          >
+            <Text style={[styles.chipText, sizeFilter === 'All' && styles.chipTextActive]}>
+              All ({companies.length})
+            </Text>
+          </TouchableOpacity>
+          {SIZE_TIERS.map((tier) => {
+            const active = sizeFilter === tier;
+            const ts = SIZE_TIER_STYLE[tier];
+            return (
+              <TouchableOpacity
+                key={tier}
+                style={[
+                  styles.chip,
+                  active && { backgroundColor: ts.bg, borderColor: ts.color },
+                ]}
+                onPress={() => setSizeFilter(tier)}
+              >
+                <Text
+                  style={[
+                    styles.chipText,
+                    active && { color: ts.color, fontWeight: '700' },
+                  ]}
+                >
+                  {tier} ({priorityCounts.sizeCounts[tier]})
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -327,6 +419,8 @@ export const CareersScreen: React.FC = () => {
         contentContainerStyle={styles.listContent}
         renderItem={({ item }) => {
           const stMeta = APP_STATUS_STYLE[item.applicationStatus];
+          const sizeTier = getCompanySizeTier(item);
+          const sizeStyle = SIZE_TIER_STYLE[sizeTier];
           return (
             <View style={styles.card}>
               <View style={styles.cardTop}>
@@ -336,9 +430,16 @@ export const CareersScreen: React.FC = () => {
                   onPress={() => openCompanyModal(item)}
                   activeOpacity={0.75}
                 >
-                  <Text style={styles.companyName} numberOfLines={1}>
-                    {item.name}
-                  </Text>
+                  <View style={styles.nameTierRow}>
+                    <Text style={styles.companyName} numberOfLines={1}>
+                      {item.name}
+                    </Text>
+                    <View style={[styles.sizePill, { backgroundColor: sizeStyle.bg }]}>
+                      <Text style={[styles.sizePillText, { color: sizeStyle.color }]}>
+                        {sizeTier}
+                      </Text>
+                    </View>
+                  </View>
                   <Text style={styles.companyMeta} numberOfLines={2}>
                     {item.companyType}
                     {item.domain ? ` · ${item.domain}` : ''}
@@ -742,6 +843,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 10,
+  },
+  nameTierRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  sizePill: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: theme.radius.full,
+  },
+  sizePillText: {
+    fontSize: 10,
+    fontWeight: '800',
   },
   companyName: {
     fontSize: 15.5,

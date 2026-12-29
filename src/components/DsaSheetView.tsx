@@ -45,9 +45,9 @@ const DIFF_META: Record<QuestionDifficulty, { color: string; bg: string }> = {
 };
 
 const STATUS_META: Record<QuestionStatus, { color: string; bg: string; next: QuestionStatus }> = {
-  'To Solve': { color: '#94A3B8', bg: '#1E293B', next: 'Attempted' },
-  Attempted: { color: '#FBBF24', bg: '#451A03', next: 'Solved' },
-  Solved: { color: '#34D399', bg: '#064E3B', next: 'To Solve' },
+  'To Solve': { color: '#9EA3B0', bg: '#1F2029', next: 'Attempted' },
+  Attempted: { color: '#FBBF24', bg: '#2D1D0D', next: 'Solved' },
+  Solved: { color: '#34D399', bg: '#12291C', next: 'To Solve' },
 };
 
 type SheetStatusFilter = 'all' | QuestionStatus | 'revisit';
@@ -530,7 +530,7 @@ const styles = StyleSheet.create({
   },
   cardSolved: {
     opacity: 0.72,
-    backgroundColor: '#0F172A',
+    backgroundColor: '#111218',
   },
   cardRow: {
     flexDirection: 'row',

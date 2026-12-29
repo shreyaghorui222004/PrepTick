@@ -22,6 +22,7 @@ import {
   resolveGoogleClientIds,
   signInWithNativeGoogle,
 } from '../services/googleAuth';
+import { GlossyBackground } from '../components/GlossyBackground';
 import { BeeMascot } from '../components/BeeMascot';
 
 export const AuthScreen: React.FC = () => {
@@ -96,6 +97,7 @@ export const AuthScreen: React.FC = () => {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
+      <GlossyBackground />
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -108,13 +110,13 @@ export const AuthScreen: React.FC = () => {
             <BeeMascot size={82} />
             <Text style={styles.brand}>PrepTick</Text>
             <Text style={styles.tagline}>
-              Placements · AI Quizzes · DSA, SQL, Aptitude &amp; LLM Prep
+              Placements · Finance Roadmap · DSA, SQL, Aptitude &amp; LLM Prep
             </Text>
 
             <View style={styles.featurePills}>
               {[
-                ['sparkles-outline', 'Groq AI Quiz & Analytics'],
-                ['checkbox-outline', 'Tasks, Habits & Circle Focus'],
+                ['calendar-outline', 'Feb–Jul Prep Grid & Finance Roadmap'],
+                ['checkbox-outline', 'Sunday NQT Plan, Habits & Finance Roadmap'],
                 ['briefcase-outline', '663 Companies & Applications'],
               ].map(([icon, text]) => (
                 <View key={text} style={styles.featureRow}>
@@ -157,7 +159,7 @@ export const AuthScreen: React.FC = () => {
                 onPress={handleNativeGoogleSignIn}
                 activeOpacity={0.85}
               >
-                <Ionicons name="logo-google" size={20} color="#0B1120" />
+                <Ionicons name="logo-google" size={20} color="#0C0D11" />
                 <Text style={styles.googleBtnText}>Continue with Google</Text>
                 <View style={[styles.googleAccentDot, { backgroundColor: accentColor }]} />
               </TouchableOpacity>
@@ -167,7 +169,7 @@ export const AuthScreen: React.FC = () => {
                 onPress={() => setSetupOpen(true)}
                 activeOpacity={0.85}
               >
-                <Ionicons name="logo-google" size={20} color="#0B1120" />
+                <Ionicons name="logo-google" size={20} color="#0C0D11" />
                 <Text style={styles.googleBtnText}>Set up Google Sign-In</Text>
               </TouchableOpacity>
             )}
@@ -292,6 +294,7 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.surface,
     borderWidth: 1,
     borderColor: theme.colors.border,
+    borderTopColor: theme.colors.glossBorder,
     borderRadius: theme.radius.lg,
     padding: 22,
     alignItems: 'center',
@@ -339,6 +342,7 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.surface,
     borderWidth: 1,
     borderColor: theme.colors.border,
+    borderTopColor: theme.colors.glossBorder,
     borderRadius: theme.radius.lg,
     padding: 18,
   },
@@ -384,7 +388,7 @@ const styles = StyleSheet.create({
   googleBtnText: {
     fontSize: 15,
     fontWeight: '800',
-    color: '#0B1120',
+    color: '#0C0D11',
   },
   googleAccentDot: {
     width: 7,

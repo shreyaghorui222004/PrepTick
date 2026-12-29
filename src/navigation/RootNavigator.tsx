@@ -15,11 +15,9 @@ import { theme } from '../theme/tokens';
 
 export type RootTabParamList = {
   Tasks:
-    | { initialSection?: 'focus' | 'habits' | 'quiz' | 'todo'; nonce?: number }
+    | { initialSection?: 'sunday' | 'habits' | 'todo'; nonce?: number }
     | undefined;
-  Revise:
-    | { initialMode?: 'quiz' | 'llm' | 'mock'; nonce?: number }
-    | undefined;
+  Revise: undefined;
   Prep: undefined;
   Careers: undefined;
   Tools: undefined;
@@ -101,7 +99,17 @@ export const RootNavigator: React.FC = () => {
         <Tab.Screen
           name="Revise"
           component={MockReviseScreen}
-          options={{ tabBarLabel: 'Quiz & Mock' }}
+          options={{
+            tabBarLabel: ({ color }) => (
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                style={{ fontSize: 10.5, fontWeight: '600', color }}
+              >
+                Placement Prep
+              </Text>
+            ),
+          }}
         />
         <Tab.Screen name="Prep" component={PlacementScreen} />
         <Tab.Screen name="Careers" component={CareersScreen} />

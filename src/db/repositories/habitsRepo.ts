@@ -241,3 +241,42 @@ export async function deleteHabit(id: string): Promise<void> {
   await cancelScheduledNotification(existing?.notification_id);
   await db.runAsync(`DELETE FROM habits WHERE id = ?`, [id]);
 }
+
+export const PREP_TRACKER_HABIT_ID = 'habit_prep_tracker';
+
+/**
+ * Returns the active placement prep year (Feb 1 – Jul 31).
+ * From Aug–Dec, targets the upcoming Feb–Jul season (next year).
+ */
+export function getActivePrepSeasonYear(): number {
+  const now = new Date();
+  return now.getMonth() >= 7 ? now.getFullYear() + 1 : now.getFullYear();
+}
+
+async function ensurePrepTrackerHabitExists(): Promise<void> {
+  const db = await getDb();
+  await db.runAsync(
+    `INSERT OR IGNORE INTO habits (
+      id, title, color, icon, target_days_per_week, reminder_time,
+      notification_id, is_archived, created_at
+    ) VALUES (?, 'Placement Prep Tracker (Feb-Jul)', '#FACC15', 'calendar-outline', 7, NULL, NULL, 1, ?)`,
+    [PREP_TRACKER_HABIT_ID, new Date().toISOString()]
+  );
+}
+
+export async function getPrepSeasonDoneDates(year: number): Promise<string[]> {
+  const db = await getDb();
+  await ensurePrepTrackerHabitExists();
+  const rows = await db.getAllAsync<{ log_date: string }>(
+    `SELECT log_date FROM habit_logs
+     WHERE habit_id = ? AND status = 'done' AND log_date LIKE ?
+     ORDER BY log_date ASC`,
+    [PREP_TRACKER_HABIT_ID, `${year}-%`]
+  );
+  return rows.map((r) => r.log_date);
+}
+
+export async function togglePrepSeasonDate(dateStr: string): Promise<boolean> {
+  await ensurePrepTrackerHabitExists();
+  return toggleHabitLogForDate(PREP_TRACKER_HABIT_ID, dateStr);
+}

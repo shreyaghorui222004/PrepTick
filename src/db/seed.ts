@@ -33,8 +33,8 @@ export async function seedDatabaseIfNeeded(): Promise<void> {
       ['morning_plan_time', '08:00'],
       ['night_review_enabled', '1'],
       ['night_review_time', '21:30'],
-      ['theme_mode', 'light'],
-      ['accent_color', '#4F46E5'],
+      ['theme_mode', 'dark'],
+      ['accent_color', '#EA8C3A'],
     ];
     for (const [k, v] of metaDefaults) {
       await db.runAsync(

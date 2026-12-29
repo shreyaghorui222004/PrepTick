@@ -23,7 +23,6 @@ import { ACCENT_PRESETS, theme } from '../theme/tokens';
 import { formatDisplayTime, toLocalDateString, toLocalTimeString } from '../utils/date';
 import { sendTestRoutineNotification } from '../services/notifications';
 import { parseBackupPayload } from '../db/repositories/backupRepo';
-import { GROQ_MODELS, testGroqConnection } from '../services/groqService';
 
 interface SettingsModalProps {
   visible: boolean;
@@ -50,16 +49,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ visible, onClose }
     companies,
     resources,
     applications,
-    quizAttempts,
     routineSettings,
     accentColor,
-    groqApiKey,
-    groqModel,
     authUser,
     notificationsGranted,
     updateRoutineSettings,
     updateAccentColor,
-    updateGroqConfig,
     signOutUser,
     requestNotificationPermissions,
     exportBackupJson,
@@ -70,32 +65,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ visible, onClose }
   const [backupBusy, setBackupBusy] = useState(false);
   const [pasteModalOpen, setPasteModalOpen] = useState(false);
   const [pastedJson, setPastedJson] = useState('');
-  const [draftGroqKey, setDraftGroqKey] = useState(groqApiKey);
-  const [testingGroq, setTestingGroq] = useState(false);
-
-  useEffect(() => {
-    if (visible) {
-      setDraftGroqKey(groqApiKey);
-    }
-  }, [visible, groqApiKey]);
-
-  const handleSaveGroq = async () => {
-    await updateGroqConfig({ apiKey: draftGroqKey, model: groqModel });
-    Alert.alert('Saved', 'Groq API key updated.');
-  };
-
-  const handleTestGroq = async () => {
-    setTestingGroq(true);
-    try {
-      await testGroqConnection(draftGroqKey, groqModel);
-      await updateGroqConfig({ apiKey: draftGroqKey, model: groqModel });
-      Alert.alert('Groq Connected', 'API key verified and saved!');
-    } catch (err) {
-      Alert.alert('Groq Error', err instanceof Error ? err.message : 'Test failed.');
-    } finally {
-      setTestingGroq(false);
-    }
-  };
 
   const handleTimePicked = async (event: DateTimePickerEvent, selected?: Date) => {
     const target = pickingTarget;
@@ -164,8 +133,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ visible, onClose }
         `• Aptitude: ${summary.aptitude_topics ?? 0}`,
         `• Resume Qs: ${summary.resume_questions ?? 0}`,
         `• LLM Qs: ${summary.llm_questions ?? 0}`,
-        `• AI Quizzes: ${summary.quiz_attempts ?? 0}`,
-        `• Finance To-Do: ${summary.finance_tasks ?? 0}`,
+        `• Finance: ${summary.finance_tasks ?? 0}`,
         `• Companies: ${summary.companies ?? 0}`,
         `• Applications: ${summary.applications ?? 0}`,
       ].join('\n');
@@ -250,38 +218,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ visible, onClose }
               >
                 <Text style={styles.timePillText}>
                   {authUser?.provider === 'google' ? 'Sign Out' : 'Connect Google'}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-
-          {/* Groq AI Configuration */}
-          <Text style={styles.sectionLabel}>Groq AI (Quiz Generator)</Text>
-          <View style={styles.card}>
-            <Text style={styles.backupSub}>
-              Enter your Groq API key (`gsk_...`) for AI MCQ &amp; Written quiz generation + grading.
-            </Text>
-            <TextInput
-              style={styles.groqInput}
-              placeholder="gsk_..."
-              placeholderTextColor={theme.colors.textMuted}
-              value={draftGroqKey}
-              onChangeText={setDraftGroqKey}
-              secureTextEntry
-              autoCapitalize="none"
-              autoCorrect={false}
-            />
-            <View style={styles.groqBtnRow}>
-              <TouchableOpacity style={styles.backupSecondaryBtn} onPress={handleSaveGroq}>
-                <Text style={styles.backupSecondaryText}>Save Key</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.backupSecondaryBtn}
-                onPress={handleTestGroq}
-                disabled={testingGroq || !draftGroqKey.trim()}
-              >
-                <Text style={[styles.backupSecondaryText, { color: accentColor }]}>
-                  {testingGroq ? 'Testing...' : `Test (${GROQ_MODELS[0].id.includes('70b') && groqModel.includes('8b') ? '8B' : '70B'})`}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -438,7 +374,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ visible, onClose }
               ['Aptitude Topics', aptitudeTopics.length],
               ['Resume Prep Questions', resumeQuestions.length],
               ['LLM / GenAI Questions', llmQuestions.length],
-              ['AI Quiz Attempts', quizAttempts.length],
               ['Tracked Companies', companies.length],
               ['Job Applications', applications.length],
               ['Tools & Resources', resources.length],
@@ -746,21 +681,5 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: theme.colors.textPrimary,
     fontFamily: 'monospace',
-  },
-  groqInput: {
-    backgroundColor: theme.colors.background,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    borderRadius: theme.radius.sm,
-    paddingHorizontal: 11,
-    paddingVertical: 9,
-    fontSize: 13.5,
-    color: theme.colors.textPrimary,
-    marginBottom: 8,
-  },
-  groqBtnRow: {
-    flexDirection: 'row',
-    gap: 8,
-    paddingBottom: 12,
   },
 });

@@ -5,25 +5,24 @@ import { RouteProp, useRoute } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { usePrepTick } from '../context/PrepTickContext';
 import { theme } from '../theme/tokens';
-import { FocusScreen } from './FocusScreen';
+import { SundayPlanView } from '../components/SundayPlanView';
 import { HabitsView } from '../components/HabitsView';
-import { QuizView } from '../components/QuizView';
 import { FinanceTodoView } from '../components/FinanceTodoView';
 import { SettingsModal } from '../components/SettingsModal';
 import { BeeMascot } from '../components/BeeMascot';
+import { GlossyBackground } from '../components/GlossyBackground';
 import { RootTabParamList } from '../navigation/RootNavigator';
 
-type HubSection = 'focus' | 'habits' | 'quiz' | 'todo';
+type HubSection = 'sunday' | 'habits' | 'todo';
 
 export const TasksHubScreen: React.FC = () => {
-  const { habits, quizAnalytics, financeTasks, accentColor, authUser } = usePrepTick();
+  const { prepDoneDates, financeTasks, accentColor, authUser } = usePrepTick();
   const route = useRoute<RouteProp<RootTabParamList, 'Tasks'>>();
   const [section, setSection] = useState<HubSection>(
-    route.params?.initialSection ?? 'focus'
+    route.params?.initialSection ?? 'sunday'
   );
   const [settingsOpen, setSettingsOpen] = useState(false);
 
-  const habitsLeftCount = habits.filter((h) => !h.doneToday).length;
   const financeDoneCount = financeTasks.filter((t) => t.isCompleted).length;
 
   useEffect(() => {
@@ -34,6 +33,7 @@ export const TasksHubScreen: React.FC = () => {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
+      <GlossyBackground />
       <View style={styles.topBar}>
         <View style={styles.brandLeft}>
           <BeeMascot size={36} />
@@ -47,7 +47,7 @@ export const TasksHubScreen: React.FC = () => {
                 : 'PrepTick Home'}
             </Text>
             <Text style={styles.brandSub}>
-              {habitsLeftCount} habits · {financeDoneCount}/{financeTasks.length} finance · {quizAnalytics.totalQuizzes} quizzes
+              {prepDoneDates.length} prep days · {financeDoneCount}/{financeTasks.length} finance
             </Text>
           </View>
         </View>
@@ -65,9 +65,8 @@ export const TasksHubScreen: React.FC = () => {
         <View style={styles.segmentBar}>
           {(
             [
-              { key: 'focus', label: 'Focus' },
+              { key: 'sunday', label: 'Sunday Plan' },
               { key: 'habits', label: 'Habits' },
-              { key: 'quiz', label: 'Quiz' },
               { key: 'todo', label: 'Finance' },
             ] as Array<{ key: HubSection; label: string }>
           ).map((item) => {
@@ -93,9 +92,8 @@ export const TasksHubScreen: React.FC = () => {
       </View>
 
       <View style={styles.body}>
-        {section === 'focus' && <FocusScreen embedded />}
+        {section === 'sunday' && <SundayPlanView />}
         {section === 'habits' && <HabitsView />}
-        {section === 'quiz' && <QuizView />}
         {section === 'todo' && <FinanceTodoView />}
       </View>
 

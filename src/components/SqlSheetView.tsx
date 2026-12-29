@@ -37,9 +37,9 @@ const STATUS_META: Record<
   QuestionStatus,
   { label: string; color: string; bg: string; next: QuestionStatus }
 > = {
-  'To Solve': { label: 'Not started', color: '#94A3B8', bg: '#1E293B', next: 'Attempted' },
-  Attempted: { label: 'In progress', color: '#FBBF24', bg: '#451A03', next: 'Solved' },
-  Solved: { label: 'Done', color: '#34D399', bg: '#064E3B', next: 'To Solve' },
+  'To Solve': { label: 'Not started', color: '#9EA3B0', bg: '#1F2029', next: 'Attempted' },
+  Attempted: { label: 'In progress', color: '#FBBF24', bg: '#2D1D0D', next: 'Solved' },
+  Solved: { label: 'Done', color: '#34D399', bg: '#12291C', next: 'To Solve' },
 };
 
 type SqlStatusFilter = 'all' | QuestionStatus | 'revise';
@@ -524,7 +524,7 @@ const styles = StyleSheet.create({
   },
   cardDone: {
     opacity: 0.72,
-    backgroundColor: '#0F172A',
+    backgroundColor: '#111218',
   },
   cardRow: {
     flexDirection: 'row',

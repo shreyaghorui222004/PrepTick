@@ -33,25 +33,14 @@ import {
   getAuthUser,
   getDailyGoals,
   getGoogleClientIds,
-  getGroqApiKey,
-  getGroqModel,
   getRoutineSettings,
   saveAccentColor,
   saveAuthUser,
   saveDailyGoals,
   saveGoogleClientIds,
-  saveGroqApiKey,
-  saveGroqModel,
   saveRoutineSettings,
 } from '../db/repositories/settingsRepo';
 import { signOutNativeGoogle } from '../services/googleAuth';
-import {
-  computeQuizAnalytics,
-  deleteQuizAttempt,
-  getAllQuizAttempts,
-  QuizAnalyticsSummary,
-  saveQuizAttempt,
-} from '../db/repositories/quizRepo';
 import {
   exportAllDataToJson,
   PrepTickBackupPayload,
@@ -122,10 +111,13 @@ import {
 } from '../db/repositories/applicationsRepo';
 import {
   deleteHabit,
+  getActivePrepSeasonYear,
   getAllHabitsWithStats,
+  getPrepSeasonDoneDates,
   HabitWithStats,
   saveHabit,
   toggleHabitLogForDate,
+  togglePrepSeasonDate,
 } from '../db/repositories/habitsRepo';
 import {
   deleteFinanceTask,
@@ -156,10 +148,6 @@ import {
   PlacementQuestion,
   QuestionDifficulty,
   QuestionStatus,
-  QuizAnswerRecord,
-  QuizAttempt,
-  QuizQuestionFormat,
-  QuizQuestionItem,
   ResourceItem,
   ResumeQuestion,
   RoutineSettings,
@@ -184,10 +172,6 @@ interface PrepTickContextValue {
   accentColor: string;
   notificationsGranted: boolean;
   smartFilters: SmartFilter[];
-  quizAttempts: QuizAttempt[];
-  quizAnalytics: QuizAnalyticsSummary;
-  groqApiKey: string;
-  groqModel: string;
   authUser: AuthUser | null;
   googleClientIds: { androidClientId: string; webClientId: string };
   focusSessions: FocusSessionWithTask[];
@@ -199,6 +183,8 @@ interface PrepTickContextValue {
   resources: ResourceItem[];
   applications: JobApplication[];
   habits: HabitWithStats[];
+  prepSeasonYear: number;
+  prepDoneDates: string[];
   financeTasks: FinanceTaskItem[];
   stats: StudyStatsSummary | null;
   refreshAll: () => Promise<void>;
@@ -223,23 +209,6 @@ interface PrepTickContextValue {
   removeSmartFilterItem: (id: string) => Promise<void>;
   exportBackupJson: () => Promise<{ json: string; counts: Record<string, number> }>;
   restoreFromBackup: (payload: PrepTickBackupPayload) => Promise<Record<string, number>>;
-  saveNewQuizAttempt: (input: {
-    id?: string;
-    title: string;
-    subject: string;
-    subtopic: string;
-    format: QuizQuestionFormat;
-    questionCount: number;
-    correctCount: number;
-    totalCount: number;
-    checkAsYouGo: boolean;
-    timeLimitSeconds: number | null;
-    elapsedSeconds: number;
-    questions: QuizQuestionItem[];
-    answers: QuizAnswerRecord[];
-  }) => Promise<string>;
-  removeQuizAttempt: (id: string) => Promise<void>;
-  updateGroqConfig: (config: { apiKey: string; model: string }) => Promise<void>;
   signInUser: (user: AuthUser) => Promise<void>;
   signOutUser: () => Promise<void>;
   updateGoogleClientIds: (ids: { androidClientId: string; webClientId: string }) => Promise<void>;
@@ -342,6 +311,7 @@ interface PrepTickContextValue {
   setJobApplicationStage: (id: string, stage: ApplicationStage) => Promise<void>;
   removeJobApplication: (id: string) => Promise<void>;
   toggleHabitDay: (habitId: string, dateStr: string) => Promise<void>;
+  togglePrepDay: (dateStr: string) => Promise<void>;
   saveHabitItem: (input: {
     id?: string;
     title: string;
@@ -388,15 +358,9 @@ export const PrepTickProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [upcomingReminders, setUpcomingReminders] = useState<UpcomingReminderItem[]>([]);
   const [routineSettings, setRoutineSettings] = useState<RoutineSettings>(DEFAULT_ROUTINE);
   const [dailyGoals, setDailyGoals] = useState<DailyStudyGoals>(DEFAULT_GOALS);
-  const [accentColor, setAccentColor] = useState<string>('#6366F1');
+  const [accentColor, setAccentColor] = useState<string>('#EA8C3A');
   const [notificationsGranted, setNotificationsGranted] = useState(false);
   const [smartFilters, setSmartFilters] = useState<SmartFilter[]>([]);
-  const [quizAttempts, setQuizAttempts] = useState<QuizAttempt[]>([]);
-  const [quizAnalytics, setQuizAnalytics] = useState<QuizAnalyticsSummary>(() =>
-    computeQuizAnalytics([])
-  );
-  const [groqApiKey, setGroqApiKey] = useState<string>('');
-  const [groqModel, setGroqModel] = useState<string>('llama-3.3-70b-versatile');
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [googleClientIds, setGoogleClientIds] = useState<{
     androidClientId: string;
@@ -411,6 +375,8 @@ export const PrepTickProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [resources, setResources] = useState<ResourceItem[]>([]);
   const [applications, setApplications] = useState<JobApplication[]>([]);
   const [habits, setHabits] = useState<HabitWithStats[]>([]);
+  const [prepSeasonYear] = useState<number>(() => getActivePrepSeasonYear());
+  const [prepDoneDates, setPrepDoneDates] = useState<string[]>([]);
   const [financeTasks, setFinanceTasks] = useState<FinanceTaskItem[]>([]);
   const [stats, setStats] = useState<StudyStatsSummary | null>(null);
 
@@ -434,10 +400,8 @@ export const PrepTickProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       allResources,
       allApplications,
       allHabits,
+      allPrepDoneDates,
       allFinanceTasks,
-      allQuizAttempts,
-      savedGroqKey,
-      savedGroqModel,
       savedAuthUser,
       savedGoogleIds,
       summary,
@@ -460,10 +424,8 @@ export const PrepTickProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       getAllResources(),
       getAllApplications(),
       getAllHabitsWithStats(),
+      getPrepSeasonDoneDates(prepSeasonYear),
       getAllFinanceTasks(),
-      getAllQuizAttempts(),
-      getGroqApiKey(),
-      getGroqModel(),
       getAuthUser(),
       getGoogleClientIds(),
       getStudyStatsSummary(),
@@ -486,11 +448,8 @@ export const PrepTickProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     setResources(allResources);
     setApplications(allApplications);
     setHabits(allHabits);
+    setPrepDoneDates(allPrepDoneDates);
     setFinanceTasks(allFinanceTasks);
-    setQuizAttempts(allQuizAttempts);
-    setQuizAnalytics(computeQuizAnalytics(allQuizAttempts));
-    setGroqApiKey(savedGroqKey);
-    setGroqModel(savedGroqModel);
     setAuthUser(savedAuthUser);
     setGoogleClientIds(savedGoogleIds);
     setStats(summary);
@@ -675,47 +634,6 @@ export const PrepTickProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       return counts;
     },
     [loadData]
-  );
-
-  const saveNewQuizAttempt = useCallback(
-    async (input: {
-      id?: string;
-      title: string;
-      subject: string;
-      subtopic: string;
-      format: QuizQuestionFormat;
-      questionCount: number;
-      correctCount: number;
-      totalCount: number;
-      checkAsYouGo: boolean;
-      timeLimitSeconds: number | null;
-      elapsedSeconds: number;
-      questions: QuizQuestionItem[];
-      answers: QuizAnswerRecord[];
-    }) => {
-      const id = await saveQuizAttempt(input);
-      await loadData();
-      return id;
-    },
-    [loadData]
-  );
-
-  const removeQuizAttempt = useCallback(
-    async (id: string) => {
-      await deleteQuizAttempt(id);
-      await loadData();
-    },
-    [loadData]
-  );
-
-  const updateGroqConfig = useCallback(
-    async (config: { apiKey: string; model: string }) => {
-      await saveGroqApiKey(config.apiKey);
-      await saveGroqModel(config.model);
-      setGroqApiKey(config.apiKey.trim());
-      setGroqModel(config.model.trim() || 'llama-3.3-70b-versatile');
-    },
-    []
   );
 
   const signInUser = useCallback(async (user: AuthUser) => {
@@ -1080,6 +998,14 @@ export const PrepTickProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     [loadData]
   );
 
+  const togglePrepDay = useCallback(
+    async (dateStr: string) => {
+      await togglePrepSeasonDate(dateStr);
+      await loadData();
+    },
+    [loadData]
+  );
+
   const saveHabitItem = useCallback(
     async (input: {
       id?: string;
@@ -1157,10 +1083,6 @@ export const PrepTickProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         accentColor,
         notificationsGranted,
         smartFilters,
-        quizAttempts,
-        quizAnalytics,
-        groqApiKey,
-        groqModel,
         authUser,
         googleClientIds,
         focusSessions,
@@ -1172,6 +1094,8 @@ export const PrepTickProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         resources,
         applications,
         habits,
+        prepSeasonYear,
+        prepDoneDates,
         financeTasks,
         stats,
         refreshAll,
@@ -1190,9 +1114,6 @@ export const PrepTickProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         removeSmartFilterItem,
         exportBackupJson,
         restoreFromBackup,
-        saveNewQuizAttempt,
-        removeQuizAttempt,
-        updateGroqConfig,
         signInUser,
         signOutUser,
         updateGoogleClientIds,
@@ -1229,6 +1150,7 @@ export const PrepTickProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         setJobApplicationStage,
         removeJobApplication,
         toggleHabitDay,
+        togglePrepDay,
         saveHabitItem,
         removeHabitItem,
         toggleFinanceTask,

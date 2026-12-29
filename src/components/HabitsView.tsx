@@ -9,27 +9,106 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { usePrepTick } from '../context/PrepTickContext';
-import { HabitWithStats } from '../db/repositories/habitsRepo';
 import { theme } from '../theme/tokens';
-import { formatDisplayTime, toLocalDateString } from '../utils/date';
-import { HabitEditorModal } from './HabitEditorModal';
-import { EmptyState } from './EmptyState';
+import { addDaysToDateString, toLocalDateString } from '../utils/date';
+
+interface MonthSpec {
+  monthIndex: number; // 1 = Feb ... 6 = Jul
+  shortName: string;
+  fullName: string;
+}
+
+const PREP_MONTHS: MonthSpec[] = [
+  { monthIndex: 1, shortName: 'Feb', fullName: 'February' },
+  { monthIndex: 2, shortName: 'Mar', fullName: 'March' },
+  { monthIndex: 3, shortName: 'Apr', fullName: 'April' },
+  { monthIndex: 4, shortName: 'May', fullName: 'May' },
+  { monthIndex: 5, shortName: 'Jun', fullName: 'June' },
+  { monthIndex: 6, shortName: 'Jul', fullName: 'July' },
+];
+
+interface DayBoxItem {
+  dateStr: string;
+  dayNum: number;
+  monthShort: string;
+  label: string;
+  done: boolean;
+  isToday: boolean;
+}
 
 export const HabitsView: React.FC = () => {
-  const { habits, isRefreshing, refreshAll, toggleHabitDay } = usePrepTick();
-  const [editorVisible, setEditorVisible] = useState(false);
-  const [editingHabit, setEditingHabit] = useState<HabitWithStats | null>(null);
+  const { prepSeasonYear, prepDoneDates, isRefreshing, refreshAll, togglePrepDay } =
+    usePrepTick();
+  const [selectedMonth, setSelectedMonth] = useState<number | 'all'>('all');
 
   const todayStr = toLocalDateString();
+  const doneSet = useMemo(() => new Set(prepDoneDates), [prepDoneDates]);
+
+  const monthBlocks = useMemo(() => {
+    return PREP_MONTHS.map((m) => {
+      const daysInMonth = new Date(prepSeasonYear, m.monthIndex + 1, 0).getDate();
+      const mm = String(m.monthIndex + 1).padStart(2, '0');
+      const days: DayBoxItem[] = [];
+      let doneCount = 0;
+
+      for (let d = 1; d <= daysInMonth; d++) {
+        const dd = String(d).padStart(2, '0');
+        const dateStr = `${prepSeasonYear}-${mm}-${dd}`;
+        const done = doneSet.has(dateStr);
+        if (done) doneCount += 1;
+        days.push({
+          dateStr,
+          dayNum: d,
+          monthShort: m.shortName,
+          label: `${d} ${m.shortName}`,
+          done,
+          isToday: dateStr === todayStr,
+        });
+      }
+
+      // Group into rows of 5 boxes matching the placement sketch
+      const rows: DayBoxItem[][] = [];
+      for (let i = 0; i < days.length; i += 5) {
+        rows.push(days.slice(i, i + 5));
+      }
+
+      return {
+        ...m,
+        total: daysInMonth,
+        doneCount,
+        rows,
+      };
+    });
+  }, [prepSeasonYear, doneSet, todayStr]);
 
   const summary = useMemo(() => {
-    const doneToday = habits.filter((h) => h.doneToday).length;
-    const total = habits.length;
-    const topStreak = habits.reduce((acc, h) => Math.max(acc, h.currentStreak), 0);
-    const totalBest = habits.reduce((acc, h) => Math.max(acc, h.bestStreak), 0);
-    const pct = total > 0 ? Math.round((doneToday / total) * 100) : 0;
-    return { doneToday, total, topStreak, totalBest, pct };
-  }, [habits]);
+    const totalDays = monthBlocks.reduce((acc, m) => acc + m.total, 0);
+    const yellowCount = monthBlocks.reduce((acc, m) => acc + m.doneCount, 0);
+    const redCount = totalDays - yellowCount;
+    const pct = totalDays > 0 ? Math.round((yellowCount / totalDays) * 100) : 0;
+
+    // Best consecutive yellow streak inside Feb 1 - Jul 31
+    const sorted = [...doneSet].sort();
+    let bestStreak = 0;
+    let run = 0;
+    let prev: string | null = null;
+    for (const d of sorted) {
+      if (prev && addDaysToDateString(prev, 1) === d) {
+        run += 1;
+      } else {
+        run = 1;
+      }
+      if (run > bestStreak) bestStreak = run;
+      prev = d;
+    }
+
+    return { totalDays, yellowCount, redCount, pct, bestStreak };
+  }, [monthBlocks, doneSet]);
+
+  const visibleMonths = useMemo(() => {
+    if (selectedMonth === 'all') return monthBlocks;
+    return monthBlocks.filter((m) => m.monthIndex === selectedMonth);
+  }, [monthBlocks, selectedMonth]);
 
   return (
     <View style={styles.container}>
@@ -38,249 +117,144 @@ export const HabitsView: React.FC = () => {
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={refreshAll} />}
       >
-        {/* Hero Momentum Card */}
+        {/* Summary Card */}
         <View style={styles.heroCard}>
-          <View style={styles.heroTop}>
+          <View style={styles.heroTopRow}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.heroEyebrow}>DAILY MOMENTUM</Text>
-              <Text style={styles.heroTitle}>
-                {summary.doneToday} of {summary.total} habits done
+              <Text style={styles.heroEyebrow}>
+                PLACEMENT PREP · 1 FEB – 31 JUL {prepSeasonYear}
               </Text>
-              <Text style={styles.heroSub}>
-                {summary.total === 0
-                  ? 'Add daily placement habits to build consistency.'
-                  : summary.doneToday === summary.total
-                    ? 'All daily habits crushed today — streak protected!'
-                    : 'Tap any circle below to log today or backfill this week.'}
+              <Text style={styles.heroTitle}>
+                {summary.yellowCount} / {summary.totalDays} days done
               </Text>
             </View>
-
-            <View style={styles.heroStreakBox}>
-              <Ionicons name="flame" size={20} color="#FBBF24" />
-              <Text style={styles.heroStreakNum}>{summary.topStreak}d</Text>
-              <Text style={styles.heroStreakLabel}>Best {summary.totalBest}d</Text>
+            <View style={styles.streakPill}>
+              <Ionicons name="flame" size={16} color="#FACC15" />
+              <Text style={styles.streakPillText}>{summary.bestStreak}d best</Text>
             </View>
           </View>
 
-          <View style={styles.heroTrack}>
-            <View
-              style={[
-                styles.heroFill,
-                {
-                  width: `${summary.pct}%`,
-                  backgroundColor:
-                    summary.pct === 100 ? theme.colors.success : theme.colors.primary,
-                },
-              ]}
-            />
+          <View style={styles.progressTrack}>
+            <View style={[styles.progressFill, { width: `${summary.pct}%` }]} />
+          </View>
+
+          <View style={styles.legendRow}>
+            <View style={styles.legendItem}>
+              <View style={[styles.legendSwatch, styles.swatchYellow]} />
+              <Text style={styles.legendText}>
+                Yellow · Done ({summary.yellowCount})
+              </Text>
+            </View>
+            <View style={styles.legendItem}>
+              <View style={[styles.legendSwatch, styles.swatchRed]} />
+              <Text style={styles.legendText}>
+                Red · Untouched ({summary.redCount})
+              </Text>
+            </View>
           </View>
         </View>
 
-        {/* Habit Cards */}
-        {habits.length === 0 ? (
-          <EmptyState
-            icon="flame-outline"
-            title="No habits yet"
-            subtitle="Tap + to add daily habits like 2 DSA problems, 15m SQL, or applying to 3 companies."
-          />
-        ) : (
-          habits.map((habit) => {
-            const weekPct = Math.min(
-              100,
-              Math.round((habit.weekDoneCount / Math.max(1, habit.targetDaysPerWeek)) * 100)
-            );
-            const targetHit = habit.weekDoneCount >= habit.targetDaysPerWeek;
-
+        {/* Month Filter Pills */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.monthStrip}
+        >
+          <TouchableOpacity
+            style={[
+              styles.monthChip,
+              selectedMonth === 'all' && styles.monthChipActive,
+            ]}
+            onPress={() => setSelectedMonth('all')}
+          >
+            <Text
+              style={[
+                styles.monthChipText,
+                selectedMonth === 'all' && styles.monthChipTextActive,
+              ]}
+            >
+              All ({summary.yellowCount}/{summary.totalDays})
+            </Text>
+          </TouchableOpacity>
+          {monthBlocks.map((m) => {
+            const active = selectedMonth === m.monthIndex;
             return (
-              <View
-                key={habit.id}
-                style={[
-                  styles.habitCard,
-                  habit.doneToday && { borderColor: `${habit.color}66` },
-                ]}
+              <TouchableOpacity
+                key={m.monthIndex}
+                style={[styles.monthChip, active && styles.monthChipActive]}
+                onPress={() => setSelectedMonth(m.monthIndex)}
               >
-                {/* Top Row: Icon, Title/Target, Streak + Today Check */}
-                <View style={styles.cardHeader}>
-                  <TouchableOpacity
-                    style={styles.cardHeaderLeft}
-                    onPress={() => {
-                      setEditingHabit(habit);
-                      setEditorVisible(true);
-                    }}
-                    activeOpacity={0.75}
-                  >
-                    <View
-                      style={[
-                        styles.iconTile,
-                        {
-                          backgroundColor: `${habit.color}22`,
-                          borderColor: `${habit.color}55`,
-                        },
-                      ]}
-                    >
-                      <Ionicons
-                        name={habit.icon as keyof typeof Ionicons.glyphMap}
-                        size={20}
-                        color={habit.color}
-                      />
-                    </View>
+                <Text
+                  style={[
+                    styles.monthChipText,
+                    active && styles.monthChipTextActive,
+                  ]}
+                >
+                  {m.shortName} ({m.doneCount}/{m.total})
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
 
-                    <View style={styles.titleCol}>
-                      <Text style={styles.habitTitle} numberOfLines={1}>
-                        {habit.title}
-                      </Text>
+        {/* Month Grid Sections (5 boxes per row) */}
+        {visibleMonths.map((month) => (
+          <View key={month.monthIndex} style={styles.monthCard}>
+            <View style={styles.monthHeader}>
+              <Text style={styles.monthTitle}>
+                {month.fullName} {prepSeasonYear}
+              </Text>
+              <Text style={styles.monthCount}>
+                {month.doneCount}/{month.total}
+              </Text>
+            </View>
 
-                      <View style={styles.subRow}>
-                        <Text
-                          style={[
-                            styles.weekLabel,
-                            targetHit && { color: theme.colors.success, fontWeight: '700' },
-                          ]}
-                        >
-                          {habit.weekDoneCount}/{habit.targetDaysPerWeek} this wk
-                        </Text>
-
-                        {habit.reminderTime && (
-                          <View style={styles.bellBadge}>
-                            <Ionicons
-                              name="notifications-outline"
-                              size={11}
-                              color={theme.colors.textSecondary}
-                            />
-                            <Text style={styles.bellText}>
-                              {formatDisplayTime(habit.reminderTime)}
-                            </Text>
-                          </View>
-                        )}
-                      </View>
-                    </View>
-                  </TouchableOpacity>
-
-                  <View style={styles.cardRight}>
-                    <View
-                      style={[
-                        styles.streakPill,
-                        habit.currentStreak > 0 && styles.streakPillActive,
-                      ]}
-                    >
-                      <Ionicons
-                        name="flame"
-                        size={13}
-                        color={habit.currentStreak > 0 ? '#FBBF24' : theme.colors.textMuted}
-                      />
-                      <Text
-                        style={[
-                          styles.streakText,
-                          habit.currentStreak > 0 && { color: '#FBBF24' },
-                        ]}
-                      >
-                        {habit.currentStreak}d
-                      </Text>
-                    </View>
-
+            <View style={styles.gridWrap}>
+              {month.rows.map((row, rIdx) => (
+                <View key={`${month.monthIndex}_r_${rIdx}`} style={styles.gridRow}>
+                  {row.map((box) => (
                     <TouchableOpacity
+                      key={box.dateStr}
                       style={[
-                        styles.todayBtn,
-                        {
-                          borderColor: habit.color,
-                          backgroundColor: habit.doneToday ? habit.color : 'transparent',
-                        },
+                        styles.dayBox,
+                        box.done ? styles.dayBoxYellow : styles.dayBoxRed,
+                        box.isToday && styles.dayBoxToday,
                       ]}
-                      onPress={() => toggleHabitDay(habit.id, todayStr)}
-                      hitSlop={6}
-                    >
-                      <Ionicons
-                        name="checkmark"
-                        size={18}
-                        color={habit.doneToday ? '#FFFFFF' : habit.color}
-                      />
-                    </TouchableOpacity>
-                  </View>
-                </View>
-
-                {/* Weekly Progress Slim Bar */}
-                <View style={styles.weekBarTrack}>
-                  <View
-                    style={[
-                      styles.weekBarFill,
-                      {
-                        width: `${weekPct}%`,
-                        backgroundColor: targetHit ? theme.colors.success : habit.color,
-                      },
-                    ]}
-                  />
-                </View>
-
-                {/* Interactive 7-Day Streak Strip */}
-                <View style={styles.daysRow}>
-                  {habit.last7Days.map((day) => (
-                    <TouchableOpacity
-                      key={day.dateStr}
-                      style={styles.dayCol}
-                      onPress={() => toggleHabitDay(habit.id, day.dateStr)}
-                      activeOpacity={0.7}
+                      onPress={() => togglePrepDay(box.dateStr)}
+                      activeOpacity={0.78}
                     >
                       <Text
                         style={[
-                          styles.dayLetter,
-                          day.isToday && { color: habit.color, fontWeight: '800' },
+                          styles.dayNumText,
+                          box.done ? styles.textOnYellow : styles.textOnRed,
                         ]}
                       >
-                        {day.isToday ? 'Today' : day.dayShort}
+                        {box.dayNum}
                       </Text>
-
-                      <View
+                      <Text
                         style={[
-                          styles.dayDot,
-                          day.done && {
-                            backgroundColor: habit.color,
-                            borderColor: habit.color,
-                          },
-                          !day.done &&
-                            day.isToday && {
-                              borderColor: habit.color,
-                              borderWidth: 2,
-                            },
+                          styles.dayMonthText,
+                          box.done ? styles.textOnYellowSub : styles.textOnRedSub,
                         ]}
                       >
-                        {day.done ? (
-                          <Ionicons name="checkmark" size={14} color="#FFFFFF" />
-                        ) : (
-                          <Text
-                            style={[
-                              styles.dayNum,
-                              day.isToday && { color: habit.color, fontWeight: '700' },
-                            ]}
-                          >
-                            {day.dayNum}
-                          </Text>
-                        )}
-                      </View>
+                        {box.monthShort}
+                      </Text>
                     </TouchableOpacity>
                   ))}
+                  {/* Keep partial final row aligned to 5 columns */}
+                  {row.length < 5 &&
+                    Array.from({ length: 5 - row.length }).map((_, emptyIdx) => (
+                      <View
+                        key={`spacer_${month.monthIndex}_${emptyIdx}`}
+                        style={styles.dayBoxSpacer}
+                      />
+                    ))}
                 </View>
-              </View>
-            );
-          })
-        )}
+              ))}
+            </View>
+          </View>
+        ))}
       </ScrollView>
-
-      <TouchableOpacity
-        style={styles.fab}
-        onPress={() => {
-          setEditingHabit(null);
-          setEditorVisible(true);
-        }}
-        activeOpacity={0.85}
-      >
-        <Ionicons name="add" size={28} color="#FFFFFF" />
-      </TouchableOpacity>
-
-      <HabitEditorModal
-        visible={editorVisible}
-        habit={editingHabit}
-        onClose={() => setEditorVisible(false)}
-      />
     </View>
   );
 };
@@ -288,223 +262,201 @@ export const HabitsView: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: 'transparent',
   },
   scroll: {
     flex: 1,
   },
   content: {
-    padding: 16,
-    paddingBottom: 96,
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 36,
+    gap: 12,
   },
   heroCard: {
     backgroundColor: theme.colors.surface,
     borderWidth: 1,
-    borderColor: '#312E81',
-    borderRadius: theme.radius.lg,
-    padding: 16,
-    marginBottom: 16,
-  },
-  heroTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    marginBottom: 12,
-  },
-  heroEyebrow: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: theme.colors.primaryText,
-    letterSpacing: 1,
-  },
-  heroTitle: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: theme.colors.textPrimary,
-    marginTop: 3,
-  },
-  heroSub: {
-    fontSize: 12.5,
-    color: theme.colors.textSecondary,
-    marginTop: 3,
-    lineHeight: 17,
-  },
-  heroStreakBox: {
-    backgroundColor: '#451A03',
-    borderWidth: 1,
-    borderColor: '#92400E',
-    borderRadius: theme.radius.md,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    alignItems: 'center',
-    minWidth: 72,
-  },
-  heroStreakNum: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: '#FBBF24',
-    marginTop: 2,
-  },
-  heroStreakLabel: {
-    fontSize: 10.5,
-    color: '#FDE68A',
-    marginTop: 1,
-  },
-  heroTrack: {
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: theme.colors.background,
-    overflow: 'hidden',
-  },
-  heroFill: {
-    height: '100%',
-    borderRadius: 4,
-  },
-  habitCard: {
-    backgroundColor: theme.colors.surface,
-    borderWidth: 1,
     borderColor: theme.colors.border,
+    borderTopColor: theme.colors.glossBorder,
     borderRadius: theme.radius.lg,
-    padding: 14,
-    marginBottom: 12,
+    padding: 15,
+    gap: 10,
   },
-  cardHeader: {
+  heroTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 10,
   },
-  cardHeaderLeft: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 11,
-  },
-  iconTile: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  titleCol: {
-    flex: 1,
-  },
-  habitTitle: {
-    fontSize: 15.5,
-    fontWeight: '700',
-    color: theme.colors.textPrimary,
-  },
-  subRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginTop: 3,
-  },
-  weekLabel: {
-    fontSize: 12,
-    color: theme.colors.textSecondary,
-    fontWeight: '600',
-  },
-  bellBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    backgroundColor: theme.colors.surfaceAlt,
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: theme.radius.full,
-  },
-  bellText: {
+  heroEyebrow: {
     fontSize: 10.5,
-    color: theme.colors.textSecondary,
-    fontWeight: '600',
+    fontWeight: '800',
+    letterSpacing: 0.8,
+    color: '#FDE047',
   },
-  cardRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+  heroTitle: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: theme.colors.textPrimary,
+    marginTop: 2,
   },
   streakPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
-    backgroundColor: theme.colors.surfaceAlt,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: theme.radius.full,
+    gap: 5,
+    backgroundColor: 'rgba(250, 204, 21, 0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(250, 204, 21, 0.35)',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
   },
-  streakPillActive: {
-    backgroundColor: '#451A03',
-  },
-  streakText: {
+  streakPillText: {
     fontSize: 12,
     fontWeight: '800',
-    color: theme.colors.textMuted,
+    color: '#FDE047',
   },
-  todayBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    borderWidth: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  weekBarTrack: {
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: theme.colors.background,
+  progressTrack: {
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: 'rgba(239, 68, 68, 0.25)',
     overflow: 'hidden',
-    marginTop: 12,
-    marginBottom: 12,
   },
-  weekBarFill: {
+  progressFill: {
     height: '100%',
-    borderRadius: 2,
+    borderRadius: 4,
+    backgroundColor: '#FACC15',
   },
-  daysRow: {
+  legendRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  dayCol: {
     alignItems: 'center',
-    gap: 5,
-    flex: 1,
+    gap: 16,
   },
-  dayLetter: {
-    fontSize: 10.5,
-    fontWeight: '600',
-    color: theme.colors.textMuted,
+  legendItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
-  dayDot: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: theme.colors.background,
+  legendSwatch: {
+    width: 12,
+    height: 12,
+    borderRadius: 3,
     borderWidth: 1,
-    borderColor: theme.colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
-  dayNum: {
-    fontSize: 11,
+  swatchYellow: {
+    backgroundColor: '#FACC15',
+    borderColor: '#FEF08A',
+  },
+  swatchRed: {
+    backgroundColor: 'rgba(239, 68, 68, 0.25)',
+    borderColor: '#EF4444',
+  },
+  legendText: {
+    fontSize: 12,
     fontWeight: '600',
     color: theme.colors.textSecondary,
   },
-  fab: {
-    position: 'absolute',
-    right: 20,
-    bottom: 20,
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: theme.colors.primary,
+  monthStrip: {
+    gap: 8,
+    paddingVertical: 2,
+  },
+  monthChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
+    backgroundColor: theme.colors.surface,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  monthChipActive: {
+    backgroundColor: '#FACC15',
+    borderColor: '#FEF08A',
+  },
+  monthChipText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: theme.colors.textSecondary,
+  },
+  monthChipTextActive: {
+    color: '#0C0D11',
+  },
+  monthCard: {
+    backgroundColor: theme.colors.surface,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    borderTopColor: theme.colors.glossBorder,
+    borderRadius: theme.radius.lg,
+    padding: 14,
+    gap: 12,
+  },
+  monthHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  monthTitle: {
+    fontSize: 15.5,
+    fontWeight: '800',
+    color: theme.colors.textPrimary,
+  },
+  monthCount: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: '#FDE047',
+  },
+  gridWrap: {
+    gap: 8,
+  },
+  gridRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  dayBox: {
+    flex: 1,
+    aspectRatio: 1.08,
+    borderRadius: 10,
+    borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
-    elevation: 5,
-    shadowColor: '#000',
-    shadowOpacity: 0.35,
-    shadowOffset: { width: 0, height: 3 },
+    paddingVertical: 4,
+  },
+  dayBoxSpacer: {
+    flex: 1,
+  },
+  dayBoxYellow: {
+    backgroundColor: '#FACC15',
+    borderColor: '#FEF08A',
+  },
+  dayBoxRed: {
+    backgroundColor: 'rgba(239, 68, 68, 0.22)',
+    borderColor: '#EF4444',
+  },
+  dayBoxToday: {
+    shadowColor: '#FFFFFF',
+    shadowOpacity: 0.45,
     shadowRadius: 6,
+    borderWidth: 2.2,
+  },
+  dayNumText: {
+    fontSize: 14,
+    fontWeight: '800',
+    lineHeight: 16,
+  },
+  dayMonthText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    marginTop: 1,
+  },
+  textOnYellow: {
+    color: '#0C0D11',
+  },
+  textOnYellowSub: {
+    color: '#3F3005',
+  },
+  textOnRed: {
+    color: '#FECACA',
+  },
+  textOnRedSub: {
+    color: '#FCA5A5',
   },
 });

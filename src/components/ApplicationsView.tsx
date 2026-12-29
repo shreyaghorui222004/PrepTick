@@ -42,12 +42,12 @@ const SOURCES = [
 ];
 
 const STAGE_META: Record<ApplicationStage, { color: string; bg: string; next: ApplicationStage }> = {
-  Wishlist: { color: '#94A3B8', bg: '#1E293B', next: 'Applied' },
-  Applied: { color: '#A5B4FC', bg: '#1E2448', next: 'OA / Test' },
-  'OA / Test': { color: '#38BDF8', bg: '#0C4A6E', next: 'Interview' },
-  Interview: { color: '#FBBF24', bg: '#451A03', next: 'Offer' },
-  Offer: { color: '#34D399', bg: '#064E3B', next: 'Offer' },
-  Rejected: { color: '#F87171', bg: '#450A0A', next: 'Applied' },
+  Wishlist: { color: '#9EA3B0', bg: '#1F2029', next: 'Applied' },
+  Applied: { color: '#FDBA74', bg: '#2B1F16', next: 'OA / Test' },
+  'OA / Test': { color: '#38BDF8', bg: '#152530', next: 'Interview' },
+  Interview: { color: '#FBBF24', bg: '#2D1D0D', next: 'Offer' },
+  Offer: { color: '#34D399', bg: '#12291C', next: 'Offer' },
+  Rejected: { color: '#F87171', bg: '#2E1418', next: 'Applied' },
 };
 
 type PickerTarget = null | { field: 'applied' | 'next'; value: Date };

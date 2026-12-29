@@ -576,7 +576,7 @@ export const FinanceTodoView: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: theme.colors.background,
+    backgroundColor: 'transparent',
   },
   listContent: {
     paddingHorizontal: 16,
@@ -592,6 +592,7 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.surface,
     borderWidth: 1,
     borderColor: theme.colors.border,
+    borderTopColor: theme.colors.glossBorder,
     borderRadius: theme.radius.lg,
     padding: 15,
     gap: 10,

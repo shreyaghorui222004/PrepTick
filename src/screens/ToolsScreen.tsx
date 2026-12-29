@@ -20,6 +20,7 @@ import { usePrepTick } from '../context/PrepTickContext';
 import { ResourceItem } from '../types/models';
 import { theme } from '../theme/tokens';
 import { ApplicationsView } from '../components/ApplicationsView';
+import { GlossyBackground } from '../components/GlossyBackground';
 import { EmptyState } from '../components/EmptyState';
 
 type ToolsSegment = 'tools' | 'applications';
@@ -175,6 +176,7 @@ export const ToolsScreen: React.FC = () => {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
+      <GlossyBackground />
       <View style={styles.header}>
         <View style={{ flex: 1, paddingRight: 10 }}>
           <Text style={styles.screenTitle}>

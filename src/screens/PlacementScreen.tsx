@@ -1,75 +1,54 @@
 import React, { useMemo, useState } from 'react';
-import {
-  Modal,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import { usePrepTick } from '../context/PrepTickContext';
 import { theme } from '../theme/tokens';
-import { DsaSheetView } from '../components/DsaSheetView';
-import { AptitudeView } from '../components/AptitudeView';
 import { SqlSheetView } from '../components/SqlSheetView';
-import { ResumePrepView } from '../components/ResumePrepView';
-import { StatsScreen } from './StatsScreen';
+import { LlmPrepView } from '../components/LlmPrepView';
+import { GlossyBackground } from '../components/GlossyBackground';
 
-type PrepSegment = 'dsa_sheet' | 'aptitude' | 'sql' | 'resume';
+type PrepSegment = 'sql' | 'llm';
 
 export const PlacementScreen: React.FC = () => {
-  const { placementQuestions, aptitudeTopics, resumeQuestions } = usePrepTick();
+  const { placementQuestions, llmQuestions, accentColor } = usePrepTick();
 
-  const [prepSegment, setPrepSegment] = useState<PrepSegment>('dsa_sheet');
-  const [statsOpen, setStatsOpen] = useState(false);
+  const [prepSegment, setPrepSegment] = useState<PrepSegment>('sql');
 
   const summaryLine = useMemo(() => {
-    const dsaSolved = placementQuestions.filter(
-      (q) => q.topic === 'DSA' && q.status === 'Solved'
-    ).length;
     const sqlSolved = placementQuestions.filter(
       (q) => q.topic === 'SQL' && q.status === 'Solved'
     ).length;
-    const aptDone = aptitudeTopics.filter((a) => a.status === 'Completed').length;
-    const resumeReady = resumeQuestions.filter((r) => r.isPrepared).length;
-    return `${dsaSolved} DSA · ${sqlSolved} SQL · ${aptDone} Apt · ${resumeReady} Resume`;
-  }, [placementQuestions, aptitudeTopics, resumeQuestions]);
+    const sqlTotal = placementQuestions.filter((q) => q.topic === 'SQL').length;
+    const llmPrepared = llmQuestions.filter((q) => q.isPrepared).length;
+    return `${sqlSolved}/${sqlTotal} SQL · ${llmPrepared}/${llmQuestions.length} LLM`;
+  }, [placementQuestions, llmQuestions]);
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
+      <GlossyBackground />
       <View style={styles.headerRow}>
-        <View style={{ flex: 1, paddingRight: 8 }}>
-          <Text style={styles.screenTitle}>Placement Prep</Text>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.screenTitle}>Prep Sheets</Text>
           <Text style={styles.subtitle} numberOfLines={1}>
             {summaryLine}
           </Text>
         </View>
-        <TouchableOpacity
-          style={styles.statsPill}
-          onPress={() => setStatsOpen(true)}
-        >
-          <Ionicons name="bar-chart-outline" size={15} color={theme.colors.primaryText} />
-          <Text style={styles.statsPillText}>Stats</Text>
-        </TouchableOpacity>
       </View>
 
-      {/* DSA | Aptitude | SQL | Resume */}
+      {/* SQL | LLM */}
       <View style={styles.segmentWrap}>
         <View style={styles.segmentBar}>
           {(
             [
-              { key: 'dsa_sheet', label: 'DSA' },
-              { key: 'aptitude', label: 'Aptitude' },
               { key: 'sql', label: 'SQL' },
-              { key: 'resume', label: 'Resume' },
+              { key: 'llm', label: `LLM (${llmQuestions.length})` },
             ] as Array<{ key: PrepSegment; label: string }>
           ).map((seg) => {
             const active = prepSegment === seg.key;
             return (
               <TouchableOpacity
                 key={seg.key}
-                style={[styles.segmentBtn, active && styles.segmentBtnActive]}
+                style={[styles.segmentBtn, active && { backgroundColor: accentColor }]}
                 onPress={() => setPrepSegment(seg.key)}
               >
                 <Text
@@ -86,29 +65,7 @@ export const PlacementScreen: React.FC = () => {
         </View>
       </View>
 
-      {prepSegment === 'dsa_sheet' && <DsaSheetView />}
-      {prepSegment === 'aptitude' && <AptitudeView />}
-      {prepSegment === 'sql' && <SqlSheetView />}
-      {prepSegment === 'resume' && <ResumePrepView />}
-
-      <Modal
-        visible={statsOpen}
-        animationType="slide"
-        onRequestClose={() => setStatsOpen(false)}
-      >
-        <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }} edges={['top', 'bottom']}>
-          <View style={styles.statsModalHeader}>
-            <TouchableOpacity
-              style={styles.statsCloseBtn}
-              onPress={() => setStatsOpen(false)}
-            >
-              <Ionicons name="arrow-back" size={20} color={theme.colors.textPrimary} />
-              <Text style={styles.statsCloseText}>Back to Prep</Text>
-            </TouchableOpacity>
-          </View>
-          <StatsScreen embedded />
-        </SafeAreaView>
-      </Modal>
+      {prepSegment === 'sql' ? <SqlSheetView /> : <LlmPrepView />}
     </SafeAreaView>
   );
 };
@@ -127,47 +84,15 @@ const styles = StyleSheet.create({
     paddingBottom: 10,
   },
   screenTitle: {
-    fontSize: 24,
+    fontSize: 22,
     fontWeight: '800',
     color: theme.colors.textPrimary,
+    letterSpacing: -0.3,
   },
   subtitle: {
     fontSize: 12.5,
     color: theme.colors.textSecondary,
     marginTop: 2,
-  },
-  statsPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: theme.colors.primarySoft,
-    paddingHorizontal: 11,
-    paddingVertical: 7,
-    borderRadius: theme.radius.full,
-  },
-  statsPillText: {
-    fontSize: 12.5,
-    fontWeight: '700',
-    color: theme.colors.primaryText,
-  },
-  statsModalHeader: {
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 6,
-    backgroundColor: theme.colors.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
-  },
-  statsCloseBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingVertical: 4,
-  },
-  statsCloseText: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: theme.colors.textPrimary,
   },
   segmentWrap: {
     paddingHorizontal: 16,
@@ -187,11 +112,8 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 9,
   },
-  segmentBtnActive: {
-    backgroundColor: theme.colors.primary,
-  },
   segmentText: {
-    fontSize: 12,
+    fontSize: 12.5,
     fontWeight: '700',
     color: theme.colors.textSecondary,
   },

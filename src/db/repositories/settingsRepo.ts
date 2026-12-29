@@ -89,7 +89,7 @@ export async function saveDailyGoals(goals: DailyStudyGoals): Promise<void> {
 
 export async function getAccentColor(): Promise<string> {
   const val = await getMetaValue('accent_color');
-  return val && val.startsWith('#') ? val : '#6366F1';
+  return val && val.startsWith('#') ? val : '#EA8C3A';
 }
 
 export async function saveAccentColor(color: string): Promise<void> {

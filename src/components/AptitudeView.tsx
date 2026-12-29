@@ -35,9 +35,9 @@ const PRIORITY_META: Record<CompanyPriority, { color: string; bg: string; tierLa
 };
 
 const STATUS_META: Record<AptitudeStatus, { color: string; bg: string; next: AptitudeStatus }> = {
-  'Not Started': { color: '#94A3B8', bg: '#1E293B', next: 'In Progress' },
-  'In Progress': { color: '#FBBF24', bg: '#451A03', next: 'Completed' },
-  Completed: { color: '#34D399', bg: '#064E3B', next: 'Not Started' },
+  'Not Started': { color: '#9EA3B0', bg: '#1F2029', next: 'In Progress' },
+  'In Progress': { color: '#FBBF24', bg: '#2D1D0D', next: 'Completed' },
+  Completed: { color: '#34D399', bg: '#12291C', next: 'Not Started' },
 };
 
 const SECTION_META: Record<AptitudeSection, { label: string; color: string }> = {
@@ -702,7 +702,7 @@ const styles = StyleSheet.create({
   },
   cardDone: {
     opacity: 0.72,
-    backgroundColor: '#0F172A',
+    backgroundColor: '#111218',
   },
   cardTop: {
     flexDirection: 'row',

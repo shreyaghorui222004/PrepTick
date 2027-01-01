@@ -43,9 +43,9 @@ const SOURCES = [
 
 const STAGE_META: Record<ApplicationStage, { color: string; bg: string; next: ApplicationStage }> = {
   Wishlist: { color: '#9EA3B0', bg: '#1F2029', next: 'Applied' },
-  Applied: { color: '#FDBA74', bg: '#2B1F16', next: 'OA / Test' },
+  Applied: { color: '#6EE7B7', bg: '#12291C', next: 'OA / Test' },
   'OA / Test': { color: '#38BDF8', bg: '#152530', next: 'Interview' },
-  Interview: { color: '#FBBF24', bg: '#2D1D0D', next: 'Offer' },
+  Interview: { color: '#34D399', bg: '#12291C', next: 'Offer' },
   Offer: { color: '#34D399', bg: '#12291C', next: 'Offer' },
   Rejected: { color: '#F87171', bg: '#2E1418', next: 'Applied' },
 };

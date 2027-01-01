@@ -12,6 +12,7 @@ import {
   seedSmartFiltersIfNeeded,
   seedSqlSheetIfNeeded,
   seedFinanceTasksIfNeeded,
+  seedTcsQuestionsIfNeeded,
 } from '../db/seed';
 import { getAllLists, createList, updateList, deleteList } from '../db/repositories/listsRepo';
 import {
@@ -127,6 +128,13 @@ import {
   updateFinanceTaskNotes,
 } from '../db/repositories/financeRepo';
 import {
+  deleteTcsQuestion,
+  getAllTcsQuestions,
+  saveTcsQuestion,
+  toggleTcsCompleted,
+  toggleTcsRevisit,
+} from '../db/repositories/tcsRepo';
+import {
   cancelScheduledNotification,
   getNotificationPermissionStatus,
   initializeNotifications,
@@ -157,6 +165,7 @@ import {
   TaskInput,
   TaskList,
   TaskWithRelations,
+  TcsQuestion,
 } from '../types/models';
 import { toLocalDateString } from '../utils/date';
 
@@ -186,6 +195,7 @@ interface PrepTickContextValue {
   prepSeasonYear: number;
   prepDoneDates: string[];
   financeTasks: FinanceTaskItem[];
+  tcsQuestions: TcsQuestion[];
   stats: StudyStatsSummary | null;
   refreshAll: () => Promise<void>;
   saveTask: (input: TaskInput) => Promise<void>;
@@ -333,6 +343,19 @@ interface PrepTickContextValue {
     minutes: number;
   }) => Promise<void>;
   removeFinanceTaskItem: (id: string) => Promise<void>;
+  toggleTcsDone: (id: string, nextCompleted: boolean) => Promise<void>;
+  toggleTcsRevisit: (id: string, nextRevisit: boolean) => Promise<void>;
+  saveTcsItem: (input: {
+    id?: string;
+    subtopic: string;
+    title: string;
+    difficulty: QuestionDifficulty;
+    url: string;
+    isCompleted: boolean;
+    revisit: boolean;
+    notes: string;
+  }) => Promise<void>;
+  removeTcsItem: (id: string) => Promise<void>;
 }
 
 const DEFAULT_ROUTINE: RoutineSettings = {
@@ -358,7 +381,7 @@ export const PrepTickProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [upcomingReminders, setUpcomingReminders] = useState<UpcomingReminderItem[]>([]);
   const [routineSettings, setRoutineSettings] = useState<RoutineSettings>(DEFAULT_ROUTINE);
   const [dailyGoals, setDailyGoals] = useState<DailyStudyGoals>(DEFAULT_GOALS);
-  const [accentColor, setAccentColor] = useState<string>('#EA8C3A');
+  const [accentColor, setAccentColor] = useState<string>('#34D399');
   const [notificationsGranted, setNotificationsGranted] = useState(false);
   const [smartFilters, setSmartFilters] = useState<SmartFilter[]>([]);
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
@@ -378,6 +401,7 @@ export const PrepTickProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [prepSeasonYear] = useState<number>(() => getActivePrepSeasonYear());
   const [prepDoneDates, setPrepDoneDates] = useState<string[]>([]);
   const [financeTasks, setFinanceTasks] = useState<FinanceTaskItem[]>([]);
+  const [tcsQuestions, setTcsQuestions] = useState<TcsQuestion[]>([]);
   const [stats, setStats] = useState<StudyStatsSummary | null>(null);
 
   const loadData = useCallback(async () => {
@@ -402,6 +426,7 @@ export const PrepTickProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       allHabits,
       allPrepDoneDates,
       allFinanceTasks,
+      allTcsQuestions,
       savedAuthUser,
       savedGoogleIds,
       summary,
@@ -426,6 +451,7 @@ export const PrepTickProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       getAllHabitsWithStats(),
       getPrepSeasonDoneDates(prepSeasonYear),
       getAllFinanceTasks(),
+      getAllTcsQuestions(),
       getAuthUser(),
       getGoogleClientIds(),
       getStudyStatsSummary(),
@@ -450,6 +476,7 @@ export const PrepTickProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     setHabits(allHabits);
     setPrepDoneDates(allPrepDoneDates);
     setFinanceTasks(allFinanceTasks);
+    setTcsQuestions(allTcsQuestions);
     setAuthUser(savedAuthUser);
     setGoogleClientIds(savedGoogleIds);
     setStats(summary);
@@ -471,6 +498,7 @@ export const PrepTickProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         await seedLlmQuestionsIfNeeded();
         await seedSmartFiltersIfNeeded();
         await seedFinanceTasksIfNeeded();
+        await seedTcsQuestionsIfNeeded();
         if (mounted) {
           await loadData();
           setIsReady(true);
@@ -1069,6 +1097,47 @@ export const PrepTickProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     [loadData]
   );
 
+  const toggleTcsDone = useCallback(
+    async (id: string, nextCompleted: boolean) => {
+      await toggleTcsCompleted(id, nextCompleted);
+      await loadData();
+    },
+    [loadData]
+  );
+
+  const toggleTcsRevisit = useCallback(
+    async (id: string, nextRevisit: boolean) => {
+      await toggleTcsRevisit(id, nextRevisit);
+      await loadData();
+    },
+    [loadData]
+  );
+
+  const saveTcsItem = useCallback(
+    async (input: {
+      id?: string;
+      subtopic: string;
+      title: string;
+      difficulty: QuestionDifficulty;
+      url: string;
+      isCompleted: boolean;
+      revisit: boolean;
+      notes: string;
+    }) => {
+      await saveTcsQuestion(input);
+      await loadData();
+    },
+    [loadData]
+  );
+
+  const removeTcsItem = useCallback(
+    async (id: string) => {
+      await deleteTcsQuestion(id);
+      await loadData();
+    },
+    [loadData]
+  );
+
   return (
     <PrepTickContext.Provider
       value={{
@@ -1097,6 +1166,7 @@ export const PrepTickProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         prepSeasonYear,
         prepDoneDates,
         financeTasks,
+        tcsQuestions,
         stats,
         refreshAll,
         saveTask,
@@ -1157,6 +1227,10 @@ export const PrepTickProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         saveFinanceNotes,
         saveFinanceTaskItem,
         removeFinanceTaskItem,
+        toggleTcsDone,
+        toggleTcsRevisit,
+        saveTcsItem,
+        removeTcsItem,
       }}
     >
       {children}

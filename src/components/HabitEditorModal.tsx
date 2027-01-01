@@ -28,8 +28,8 @@ interface HabitEditorModalProps {
 const HABIT_COLORS = [
   '#6366F1',
   '#0EA5E9',
-  '#10B981',
-  '#F59E0B',
+  '#34D399',
+  '#34D399',
   '#F43F5E',
   '#8B5CF6',
 ];
@@ -48,8 +48,8 @@ const HABIT_ICONS = [
 const HABIT_PRESETS = [
   { title: 'Solve 2 DSA problems', icon: 'code-slash-outline', color: '#6366F1', target: 6 },
   { title: '15m SQL practice', icon: 'server-outline', color: '#0EA5E9', target: 5 },
-  { title: 'Apply to 3 companies', icon: 'briefcase-outline', color: '#10B981', target: 5 },
-  { title: 'Read 1 AI / LLM paper', icon: 'book-outline', color: '#F59E0B', target: 4 },
+  { title: 'Apply to 3 companies', icon: 'briefcase-outline', color: '#34D399', target: 5 },
+  { title: 'Read 1 AI / LLM paper', icon: 'book-outline', color: '#34D399', target: 4 },
   { title: 'Do 1 Aptitude topic', icon: 'calculator-outline', color: '#8B5CF6', target: 5 },
 ];
 

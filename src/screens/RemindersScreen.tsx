@@ -127,7 +127,7 @@ export const RemindersScreen: React.FC<{ embedded?: boolean }> = ({ embedded = f
         <View style={styles.card}>
           <View style={styles.routineRow}>
             <View style={[styles.routineIcon, { backgroundColor: '#451A03' }]}>
-              <Ionicons name="sunny" size={20} color="#FBBF24" />
+              <Ionicons name="sunny" size={20} color="#34D399" />
             </View>
             <View style={styles.routineTextCol}>
               <Text style={styles.routineTitle}>Morning Plan</Text>

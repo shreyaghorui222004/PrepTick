@@ -18,14 +18,14 @@ type ChartPeriod = 'daily' | 'weekly';
 const TOPIC_COLORS: Record<PlacementTopic, string> = {
   DSA: '#6366F1',
   SQL: '#0EA5E9',
-  Aptitude: '#F59E0B',
+  Aptitude: '#34D399',
   'CS Fundamentals': '#8B5CF6',
   Other: '#64748B',
 };
 
 const DIFF_COLORS: Record<QuestionDifficulty, string> = {
   Easy: '#34D399',
-  Medium: '#FBBF24',
+  Medium: '#34D399',
   Hard: '#F87171',
 };
 
@@ -104,7 +104,7 @@ export const StatsScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false
 
           <View style={styles.kpiCard}>
             <View style={[styles.kpiIcon, { backgroundColor: '#451A03' }]}>
-              <Ionicons name="flame-outline" size={18} color="#FBBF24" />
+              <Ionicons name="flame-outline" size={18} color="#34D399" />
             </View>
             <Text style={styles.kpiValue}>{stats?.currentStreakDays ?? 0}d</Text>
             <Text style={styles.kpiLabel}>
@@ -410,7 +410,7 @@ const styles = StyleSheet.create({
   streakBadge: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#FBBF24',
+    color: '#34D399',
     backgroundColor: '#451A03',
     paddingHorizontal: 10,
     paddingVertical: 3,

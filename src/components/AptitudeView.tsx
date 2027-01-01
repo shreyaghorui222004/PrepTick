@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   FlatList,
@@ -21,8 +21,14 @@ import {
   AptitudeTopicItem,
   CompanyPriority,
 } from '../types/models';
-import { theme } from '../theme/tokens';
+import { getContrastTextColor, theme } from '../theme/tokens';
 import { EmptyState } from './EmptyState';
+import {
+  CompactProgressCard,
+  DenseCheckRow,
+  FilterBottomSheet,
+  UnifiedFilterHeader,
+} from './ListPrimitives';
 
 type SectionFilter = 'All' | AptitudeSection;
 type PriorityFilter = 'All' | CompanyPriority;
@@ -30,13 +36,13 @@ type StatusFilter = 'All' | AptitudeStatus | 'Revisit';
 
 const PRIORITY_META: Record<CompanyPriority, { color: string; bg: string; tierLabel: string }> = {
   High: { color: '#F87171', bg: '#450A0A', tierLabel: 'Tier 1' },
-  Medium: { color: '#FBBF24', bg: '#451A03', tierLabel: 'Tier 2' },
+  Medium: { color: '#34D399', bg: '#12291C', tierLabel: 'Tier 2' },
   Low: { color: '#38BDF8', bg: '#0C4A6E', tierLabel: 'Tier 3' },
 };
 
 const STATUS_META: Record<AptitudeStatus, { color: string; bg: string; next: AptitudeStatus }> = {
   'Not Started': { color: '#9EA3B0', bg: '#1F2029', next: 'In Progress' },
-  'In Progress': { color: '#FBBF24', bg: '#2D1D0D', next: 'Completed' },
+  'In Progress': { color: '#34D399', bg: '#12291C', next: 'Completed' },
   Completed: { color: '#34D399', bg: '#12291C', next: 'Not Started' },
 };
 
@@ -46,13 +52,16 @@ const SECTION_META: Record<AptitudeSection, { label: string; color: string }> = 
   Verbal: { label: 'Verbal', color: '#F472B6' },
 };
 
-export const AptitudeView: React.FC = () => {
+export const AptitudeView: React.FC<{
+  focusItemId?: string;
+  focusNonce?: number;
+}> = ({ focusItemId, focusNonce }) => {
   const {
     aptitudeTopics,
+    accentColor,
     isRefreshing,
     refreshAll,
     setAptitudeTopicStatus,
-    setAptitudeTopicPriority,
     toggleAptitudeTopicRevisit,
     saveAptitudeItem,
     removeAptitudeItem,
@@ -61,6 +70,7 @@ export const AptitudeView: React.FC = () => {
   const [sectionFilter, setSectionFilter] = useState<SectionFilter>('All');
   const [priorityFilter, setPriorityFilter] = useState<PriorityFilter>('All');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('All');
+  const [filterSheetOpen, setFilterSheetOpen] = useState(false);
   const [search, setSearch] = useState('');
 
   const [modalVisible, setModalVisible] = useState(false);
@@ -128,6 +138,17 @@ export const AptitudeView: React.FC = () => {
     setModalVisible(true);
   };
 
+  useEffect(() => {
+    if (!focusItemId) return;
+    const target = aptitudeTopics.find((t) => t.id === focusItemId);
+    if (!target) return;
+    setSectionFilter('All');
+    setPriorityFilter('All');
+    setStatusFilter('All');
+    setSearch('');
+    openEditModal(target);
+  }, [focusItemId, focusNonce, aptitudeTopics]);
+
   const openCreateModal = () => {
     setEditingItem(null);
     setDraftSection(sectionFilter === 'All' ? 'Quant' : sectionFilter);
@@ -173,141 +194,63 @@ export const AptitudeView: React.FC = () => {
     ]);
   };
 
-  const progressPct =
-    aptitudeTopics.length > 0
-      ? Math.round((completedTotal / aptitudeTopics.length) * 100)
-      : 0;
+  const extraFilterCount =
+    (sectionFilter !== 'All' ? 1 : 0) + (priorityFilter !== 'All' ? 1 : 0);
+  const activeText = getContrastTextColor(accentColor);
 
   return (
     <View style={styles.container}>
-      {/* Progress Card */}
-      <View style={styles.progressCard}>
-        <View style={styles.progressRow}>
-          <Text style={styles.progressTitle}>Aptitude Roadmap (Priority Order)</Text>
-          <Text style={styles.progressCount}>
-            {completedTotal}/{aptitudeTopics.length} done ({progressPct}%)
-          </Text>
-        </View>
-        <View style={styles.progressTrack}>
-          <View style={[styles.progressFill, { width: `${progressPct}%` }]} />
-        </View>
-      </View>
+      <CompactProgressCard
+        label="Aptitude Topics"
+        done={completedTotal}
+        total={aptitudeTopics.length}
+        accentColor={accentColor}
+      />
 
-      {/* Section Strip */}
-      <View>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.sectionStrip}
-        >
-          <TouchableOpacity
-            style={[styles.sectionCard, sectionFilter === 'All' && styles.sectionCardActive]}
-            onPress={() => setSectionFilter('All')}
-          >
-            <Text style={[styles.sectionName, sectionFilter === 'All' && styles.sectionNameActive]}>
-              All Sections
-            </Text>
-            <Text style={styles.sectionSub}>
-              {completedTotal}/{aptitudeTopics.length} done
-            </Text>
-          </TouchableOpacity>
-
-          {(['Quant', 'Reasoning', 'Verbal'] as AptitudeSection[]).map((sec) => {
-            const active = sectionFilter === sec;
-            const info = sectionCounts[sec];
-            return (
-              <TouchableOpacity
-                key={sec}
-                style={[styles.sectionCard, active && styles.sectionCardActive]}
-                onPress={() => setSectionFilter(active ? 'All' : sec)}
-              >
-                <Text style={[styles.sectionName, active && styles.sectionNameActive]}>
-                  {sec === 'Quant'
-                    ? 'Quantitative'
-                    : sec === 'Reasoning'
-                      ? 'Logical Reasoning'
-                      : 'Verbal Ability'}
-                </Text>
-                <Text style={styles.sectionSub}>
-                  {info.done}/{info.total} done
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
-      </View>
-
-      {/* Search */}
-      <View style={styles.searchBox}>
-        <Ionicons name="search" size={18} color={theme.colors.textMuted} />
-        <TextInput
-          style={styles.searchInput}
-          placeholder="Search Percentages, Syllogisms, Cloze Test..."
-          placeholderTextColor={theme.colors.textMuted}
-          value={search}
-          onChangeText={setSearch}
-        />
-        {search.length > 0 && (
-          <TouchableOpacity onPress={() => setSearch('')}>
-            <Ionicons name="close-circle" size={18} color={theme.colors.textMuted} />
-          </TouchableOpacity>
-        )}
-      </View>
-
-      {/* Priority + Status Filters */}
-      <View style={styles.filtersWrap}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.filterRow}
-        >
-          {(['All', 'High', 'Medium', 'Low'] as PriorityFilter[]).map((p) => {
-            const active = priorityFilter === p;
-            const pm = p !== 'All' ? PRIORITY_META[p] : null;
-            return (
-              <TouchableOpacity
-                key={`ap_${p}`}
-                style={[
-                  styles.chip,
-                  active &&
-                    (pm
-                      ? { backgroundColor: pm.bg, borderColor: pm.color }
-                      : styles.chipActive),
-                ]}
-                onPress={() => setPriorityFilter(p)}
-              >
-                <Text
-                  style={[
-                    styles.chipText,
-                    active && (pm ? { color: pm.color, fontWeight: '700' } : styles.chipTextActive),
-                  ]}
-                >
-                  {p === 'All' ? 'All Tiers' : `${p} (${pm?.tierLabel})`}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-
-          <View style={styles.divider} />
-
-          {(
-            ['Not Started', 'In Progress', 'Completed', 'Revisit'] as StatusFilter[]
-          ).map((st) => {
-            const active = statusFilter === st;
-            return (
-              <TouchableOpacity
-                key={`st_${st}`}
-                style={[styles.chip, active && styles.chipActive]}
-                onPress={() => setStatusFilter(active ? 'All' : st)}
-              >
-                <Text style={[styles.chipText, active && styles.chipTextActive]}>
-                  {st === 'Revisit' ? `Revisit (${revisitTotal})` : st}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
-      </View>
+      <UnifiedFilterHeader
+        search={search}
+        onChangeSearch={setSearch}
+        placeholder="Search Percentages, Syllogisms, Cloze Test..."
+        accentColor={accentColor}
+        extraFilterCount={extraFilterCount}
+        onOpenFilters={() => setFilterSheetOpen(true)}
+        chips={[
+          {
+            key: 'All',
+            label: `All (${filteredTopics.length})`,
+            active: statusFilter === 'All',
+            onPress: () => setStatusFilter('All'),
+          },
+          {
+            key: 'Not Started',
+            label: 'To Do',
+            active: statusFilter === 'Not Started',
+            onPress: () =>
+              setStatusFilter(statusFilter === 'Not Started' ? 'All' : 'Not Started'),
+          },
+          {
+            key: 'In Progress',
+            label: 'In Progress',
+            active: statusFilter === 'In Progress',
+            onPress: () =>
+              setStatusFilter(statusFilter === 'In Progress' ? 'All' : 'In Progress'),
+          },
+          {
+            key: 'Completed',
+            label: 'Done',
+            active: statusFilter === 'Completed',
+            onPress: () =>
+              setStatusFilter(statusFilter === 'Completed' ? 'All' : 'Completed'),
+          },
+          {
+            key: 'Revisit',
+            label: `Revisit (${revisitTotal})`,
+            active: statusFilter === 'Revisit',
+            onPress: () =>
+              setStatusFilter(statusFilter === 'Revisit' ? 'All' : 'Revisit'),
+          },
+        ]}
+      />
 
       <FlatList
         data={filteredTopics}
@@ -317,104 +260,117 @@ export const AptitudeView: React.FC = () => {
         initialNumToRender={16}
         maxToRenderPerBatch={20}
         windowSize={7}
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 100 }}
         renderItem={({ item }) => {
           const pm = PRIORITY_META[item.priority];
           const sm = STATUS_META[item.status];
           const secMeta = SECTION_META[item.section];
-          const isDone = item.status === 'Completed';
-
           return (
-            <View style={[styles.card, isDone && styles.cardDone]}>
-              <View style={styles.cardTop}>
-                <TouchableOpacity
-                  style={{ flex: 1 }}
-                  activeOpacity={0.75}
-                  onPress={() => openEditModal(item)}
-                >
-                  <View style={styles.metaLine}>
-                    <Text style={[styles.sectionTag, { color: secMeta.color }]}>
-                      {secMeta.label}
-                    </Text>
-                    <Text style={styles.tierTag}>· {pm.tierLabel}</Text>
-                    {item.dayRange.length > 0 && (
-                      <Text style={styles.dayTag}>· {item.dayRange}</Text>
-                    )}
-                  </View>
-                  <Text style={[styles.topicTitle, isDone && styles.topicTitleDone]}>
-                    {item.topic}
-                  </Text>
-                  {item.notes.length > 0 && (
-                    <Text style={styles.notesPreview} numberOfLines={1}>
-                      {item.notes}
-                    </Text>
-                  )}
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  onPress={() => toggleAptitudeTopicRevisit(item.id, !item.revisit)}
-                  hitSlop={8}
-                  style={{ paddingLeft: 8 }}
-                >
-                  <Ionicons
-                    name={item.revisit ? 'bookmark' : 'bookmark-outline'}
-                    size={18}
-                    color={item.revisit ? '#FBBF24' : theme.colors.textMuted}
-                  />
-                </TouchableOpacity>
-              </View>
-
-              <View style={styles.cardBottom}>
-                <View style={styles.prioGroup}>
-                  {(['High', 'Medium', 'Low'] as CompanyPriority[]).map((p) => {
-                    const active = item.priority === p;
-                    const pStyle = PRIORITY_META[p];
-                    return (
-                      <TouchableOpacity
-                        key={p}
-                        style={[
-                          styles.prioBtn,
-                          active && { backgroundColor: pStyle.bg, borderColor: pStyle.color },
-                        ]}
-                        onPress={() => setAptitudeTopicPriority(item.id, p)}
-                      >
-                        <Text
-                          style={[
-                            styles.prioText,
-                            active && { color: pStyle.color, fontWeight: '700' },
-                          ]}
-                        >
-                          {p === 'Medium' ? 'Med' : p}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-
-                <TouchableOpacity
-                  style={[styles.statusPill, { backgroundColor: sm.bg }]}
-                  onPress={() => setAptitudeTopicStatus(item.id, sm.next)}
-                >
-                  <Text style={[styles.statusText, { color: sm.color }]}>
-                    {item.status}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            </View>
+            <DenseCheckRow
+              title={item.topic}
+              meta={`${secMeta.label} · ${pm.tierLabel}${
+                item.dayRange ? ` · ${item.dayRange}` : ''
+              }`}
+              notes={item.notes}
+              done={item.status === 'Completed'}
+              inProgress={item.status === 'In Progress'}
+              revisit={item.revisit}
+              accentColor={accentColor}
+              onToggleDone={() => setAptitudeTopicStatus(item.id, sm.next)}
+              onPressBody={() => openEditModal(item)}
+              onToggleRevisit={() => toggleAptitudeTopicRevisit(item.id, !item.revisit)}
+            />
           );
         }}
         ListEmptyComponent={
           <EmptyState
             icon="calculator-outline"
             title="No aptitude topics match"
-            subtitle="Try adjusting your section, tier, or search filters."
+            subtitle="Clear your section, priority, or search filters to show topics."
+            actionLabel="Reset Filters"
+            onAction={() => {
+              setSectionFilter('All');
+              setPriorityFilter('All');
+              setStatusFilter('All');
+              setSearch('');
+            }}
           />
         }
       />
 
-      <TouchableOpacity style={styles.fab} onPress={openCreateModal} activeOpacity={0.85}>
-        <Ionicons name="add" size={28} color="#FFFFFF" />
+      <TouchableOpacity
+        style={[styles.fab, { backgroundColor: accentColor }]}
+        onPress={openCreateModal}
+        activeOpacity={0.85}
+      >
+        <Ionicons name="add" size={26} color={activeText} />
       </TouchableOpacity>
+
+      <FilterBottomSheet
+        visible={filterSheetOpen}
+        title="Filter Aptitude"
+        accentColor={accentColor}
+        onClose={() => setFilterSheetOpen(false)}
+        onClear={() => {
+          setSectionFilter('All');
+          setPriorityFilter('All');
+          setFilterSheetOpen(false);
+        }}
+      >
+        <Text style={styles.modalLabel}>Section</Text>
+        <View style={styles.rowWrap}>
+          {(['All', 'Quant', 'Reasoning', 'Verbal'] as SectionFilter[]).map((sec) => {
+            const active = sectionFilter === sec;
+            const info = sec !== 'All' ? sectionCounts[sec] : null;
+            return (
+              <TouchableOpacity
+                key={sec}
+                style={[
+                  styles.chip,
+                  active && { backgroundColor: accentColor, borderColor: accentColor },
+                ]}
+                onPress={() => setSectionFilter(sec)}
+              >
+                <Text
+                  style={[
+                    styles.chipText,
+                    active && { color: activeText, fontWeight: '700' },
+                  ]}
+                >
+                  {info ? `${sec} (${info.done}/${info.total})` : 'All Sections'}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        <Text style={styles.modalLabel}>Priority Tier</Text>
+        <View style={styles.rowWrap}>
+          {(['All', 'High', 'Medium', 'Low'] as PriorityFilter[]).map((p) => {
+            const active = priorityFilter === p;
+            const pm = p !== 'All' ? PRIORITY_META[p] : null;
+            return (
+              <TouchableOpacity
+                key={p}
+                style={[
+                  styles.chip,
+                  active && { backgroundColor: accentColor, borderColor: accentColor },
+                ]}
+                onPress={() => setPriorityFilter(p)}
+              >
+                <Text
+                  style={[
+                    styles.chipText,
+                    active && { color: activeText, fontWeight: '700' },
+                  ]}
+                >
+                  {pm ? `${p} (${pm.tierLabel})` : 'All Tiers'}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      </FilterBottomSheet>
 
       {/* Edit / Add Topic Modal */}
       <Modal
@@ -539,8 +495,8 @@ export const AptitudeView: React.FC = () => {
               <Switch
                 value={draftRevisit}
                 onValueChange={setDraftRevisit}
-                trackColor={{ false: '#334155', true: '#D97706' }}
-                thumbColor={draftRevisit ? '#FBBF24' : '#94A3B8'}
+                trackColor={{ false: '#334155', true: '#059669' }}
+                thumbColor={draftRevisit ? '#34D399' : '#94A3B8'}
               />
             </View>
 

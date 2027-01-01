@@ -15,10 +15,22 @@ import { theme } from '../theme/tokens';
 
 export type RootTabParamList = {
   Tasks:
-    | { initialSection?: 'sunday' | 'habits' | 'todo'; nonce?: number }
+    | { initialSection?: 'today' | 'habits'; nonce?: number }
     | undefined;
-  Revise: undefined;
-  Prep: undefined;
+  Revise:
+    | {
+        initialSegment?: 'aptitude' | 'dsa_sheet' | 'tcs_questions' | 'resume';
+        focusItemId?: string;
+        nonce?: number;
+      }
+    | undefined;
+  Prep:
+    | {
+        initialSegment?: 'sql' | 'llm' | 'finance';
+        focusItemId?: string;
+        nonce?: number;
+      }
+    | undefined;
   Careers: undefined;
   Tools: undefined;
 };

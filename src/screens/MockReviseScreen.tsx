@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Modal,
   StyleSheet,
@@ -7,32 +7,46 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { RouteProp, useRoute } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { usePrepTick } from '../context/PrepTickContext';
-import { theme } from '../theme/tokens';
+import { getContrastTextColor, theme } from '../theme/tokens';
+import { RootTabParamList } from '../navigation/RootNavigator';
 import { AptitudeView } from '../components/AptitudeView';
 import { DsaSheetView } from '../components/DsaSheetView';
 import { ResumePrepView } from '../components/ResumePrepView';
+import { TcsQuestionsView } from '../components/TcsQuestionsView';
 import { GlossyBackground } from '../components/GlossyBackground';
 import { StatsScreen } from './StatsScreen';
 
-type PlacementSegment = 'aptitude' | 'dsa_sheet' | 'resume';
+type PlacementSegment = 'aptitude' | 'dsa_sheet' | 'tcs_questions' | 'resume';
 
 export const MockReviseScreen: React.FC = () => {
-  const { placementQuestions, aptitudeTopics, resumeQuestions, accentColor } =
+  const { placementQuestions, aptitudeTopics, resumeQuestions, tcsQuestions, accentColor } =
     usePrepTick();
+  const route = useRoute<RouteProp<RootTabParamList, 'Revise'>>();
 
-  const [segment, setSegment] = useState<PlacementSegment>('aptitude');
+  const [segment, setSegment] = useState<PlacementSegment>(
+    route.params?.initialSegment ?? 'aptitude'
+  );
   const [statsOpen, setStatsOpen] = useState(false);
+
+  useEffect(() => {
+    if (route.params?.initialSegment) {
+      setSegment(route.params.initialSegment);
+    }
+  }, [route.params?.initialSegment, route.params?.nonce]);
 
   const summaryLine = useMemo(() => {
     const aptDone = aptitudeTopics.filter((a) => a.status === 'Completed').length;
-    const dsaSolved = placementQuestions.filter(
-      (q) => q.topic === 'DSA' && q.status === 'Solved'
-    ).length;
+    const dsaList = placementQuestions.filter((q) => q.topic === 'DSA');
+    const dsaSolved = dsaList.filter((q) => q.status === 'Solved').length;
+    const tcsDone = tcsQuestions.filter((t) => t.isCompleted).length;
     const resumeReady = resumeQuestions.filter((r) => r.isPrepared).length;
-    return `${aptDone} Aptitude · ${dsaSolved} DSA · ${resumeReady} Resume`;
-  }, [aptitudeTopics, placementQuestions, resumeQuestions]);
+    return `${aptDone}/${aptitudeTopics.length} Apt · ${dsaSolved}/${dsaList.length} DSA · ${tcsDone}/${tcsQuestions.length} TCS · ${resumeReady}/${resumeQuestions.length} Res`;
+  }, [aptitudeTopics, placementQuestions, tcsQuestions, resumeQuestions]);
+
+  const activeText = getContrastTextColor(accentColor);
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
@@ -53,13 +67,14 @@ export const MockReviseScreen: React.FC = () => {
         </TouchableOpacity>
       </View>
 
-      {/* Aptitude | DSA | Resume */}
+      {/* Aptitude | DSA | TCS NQT | Resume */}
       <View style={styles.segmentWrap}>
         <View style={styles.segmentBar}>
           {(
             [
               { key: 'aptitude', label: 'Aptitude' },
               { key: 'dsa_sheet', label: 'DSA' },
+              { key: 'tcs_questions', label: 'TCS NQT' },
               { key: 'resume', label: 'Resume' },
             ] as Array<{ key: PlacementSegment; label: string }>
           ).map((seg) => {
@@ -73,8 +88,9 @@ export const MockReviseScreen: React.FC = () => {
                 <Text
                   style={[
                     styles.segmentText,
-                    active && styles.segmentTextActive,
+                    active && { color: activeText, fontWeight: '700' },
                   ]}
+                  numberOfLines={1}
                 >
                   {seg.label}
                 </Text>
@@ -84,8 +100,27 @@ export const MockReviseScreen: React.FC = () => {
         </View>
       </View>
 
-      {segment === 'aptitude' && <AptitudeView />}
-      {segment === 'dsa_sheet' && <DsaSheetView />}
+      {segment === 'aptitude' && (
+        <AptitudeView
+          focusItemId={
+            route.params?.initialSegment === 'aptitude'
+              ? route.params?.focusItemId
+              : undefined
+          }
+          focusNonce={route.params?.nonce}
+        />
+      )}
+      {segment === 'dsa_sheet' && (
+        <DsaSheetView
+          focusItemId={
+            route.params?.initialSegment === 'dsa_sheet'
+              ? route.params?.focusItemId
+              : undefined
+          }
+          focusNonce={route.params?.nonce}
+        />
+      )}
+      {segment === 'tcs_questions' && <TcsQuestionsView />}
       {segment === 'resume' && <ResumePrepView />}
 
       <Modal
@@ -127,15 +162,16 @@ const styles = StyleSheet.create({
     paddingBottom: 10,
   },
   screenTitle: {
-    fontSize: 22,
-    fontWeight: '800',
+    fontSize: 24,
+    fontWeight: '700',
     color: theme.colors.textPrimary,
     letterSpacing: -0.3,
   },
   subtitle: {
-    fontSize: 12.5,
+    fontSize: 12,
     color: theme.colors.textSecondary,
     marginTop: 2,
+    fontVariant: ['tabular-nums'],
   },
   statsPill: {
     flexDirection: 'row',

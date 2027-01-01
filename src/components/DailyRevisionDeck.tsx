@@ -94,7 +94,7 @@ export const DailyRevisionDeck: React.FC = () => {
         key: `res_${r.id}`,
         id: r.id,
         source: 'Resume',
-        badgeColor: '#FBBF24',
+        badgeColor: '#34D399',
         badgeBg: '#451A03',
         metaLabel: `Resume L${r.levelNum} · ${r.levelTitle}`,
         title: r.question,
@@ -108,7 +108,7 @@ export const DailyRevisionDeck: React.FC = () => {
         key: `llm_${l.id}`,
         id: l.id,
         source: 'LLM',
-        badgeColor: '#2DD4BF',
+        badgeColor: '#34D399',
         badgeBg: '#042F2E',
         metaLabel: `LLM · ${l.categoryTitle}`,
         title: l.question,
@@ -195,7 +195,7 @@ export const DailyRevisionDeck: React.FC = () => {
       >
         <View style={styles.headerLeft}>
           <View style={styles.iconBox}>
-            <Ionicons name="bookmark" size={14} color="#FBBF24" />
+            <Ionicons name="bookmark" size={14} color="#34D399" />
           </View>
           <Text style={styles.headerTitle}>Daily Revision Deck</Text>
           {deck.length > 0 && (
@@ -384,7 +384,7 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.success,
   },
   dotActive: {
-    backgroundColor: '#FBBF24',
+    backgroundColor: '#34D399',
   },
   flashcard: {
     backgroundColor: theme.colors.background,

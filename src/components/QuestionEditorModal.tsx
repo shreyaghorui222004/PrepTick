@@ -35,7 +35,7 @@ const STATUSES: QuestionStatus[] = ['Solved', 'Attempted', 'To Solve'];
 
 const DIFF_COLORS: Record<QuestionDifficulty, { color: string; bg: string }> = {
   Easy: { color: '#34D399', bg: '#064E3B' },
-  Medium: { color: '#FBBF24', bg: '#451A03' },
+  Medium: { color: '#34D399', bg: '#12291C' },
   Hard: { color: '#F87171', bg: '#450A0A' },
 };
 
@@ -226,8 +226,8 @@ export const QuestionEditorModal: React.FC<QuestionEditorModalProps> = ({
             <Switch
               value={revisit}
               onValueChange={setRevisit}
-              trackColor={{ false: '#334155', true: '#D97706' }}
-              thumbColor={revisit ? '#FBBF24' : '#94A3B8'}
+              trackColor={{ false: '#334155', true: '#059669' }}
+              thumbColor={revisit ? '#34D399' : '#94A3B8'}
             />
           </View>
 

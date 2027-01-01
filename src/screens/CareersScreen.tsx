@@ -38,7 +38,7 @@ const SIZE_TIERS: CompanySizeTier[] = [
 
 const SIZE_TIER_STYLE: Record<CompanySizeTier, { color: string; bg: string }> = {
   'Large Company': { color: '#38BDF8', bg: '#152530' },
-  'Mid / Growing Startup': { color: '#EA8C3A', bg: '#2B1F16' },
+  'Mid / Growing Startup': { color: '#34D399', bg: '#12291C' },
   'Small Startup': { color: '#A78BFA', bg: '#221C35' },
 };
 
@@ -79,7 +79,7 @@ const COMPANY_TYPES = [
 
 const PRIORITY_STYLE: Record<CompanyPriority, { color: string; bg: string; rank: number }> = {
   High: { color: '#F87171', bg: '#450A0A', rank: 0 },
-  Medium: { color: '#FBBF24', bg: '#451A03', rank: 1 },
+  Medium: { color: '#34D399', bg: '#12291C', rank: 1 },
   Low: { color: '#38BDF8', bg: '#0C4A6E', rank: 2 },
 };
 
@@ -93,8 +93,8 @@ const APP_STATUSES: ApplicationStatus[] = [
 
 const APP_STATUS_STYLE: Record<ApplicationStatus, { color: string; bg: string }> = {
   'Not Applied': { color: '#9EA3B0', bg: '#1F2029' },
-  Applied: { color: '#FDBA74', bg: '#2B1F16' },
-  Interview: { color: '#FBBF24', bg: '#2D1D0D' },
+  Applied: { color: '#6EE7B7', bg: '#12291C' },
+  Interview: { color: '#34D399', bg: '#12291C' },
   Offer: { color: '#34D399', bg: '#12291C' },
   Rejected: { color: '#F87171', bg: '#2E1418' },
 };
@@ -497,7 +497,7 @@ export const CareersScreen: React.FC = () => {
                     <Ionicons
                       name={item.isBookmarked ? 'bookmark' : 'bookmark-outline'}
                       size={18}
-                      color={item.isBookmarked ? '#FBBF24' : theme.colors.textMuted}
+                      color={item.isBookmarked ? '#34D399' : theme.colors.textMuted}
                     />
                   </TouchableOpacity>
 

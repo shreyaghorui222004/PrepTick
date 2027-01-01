@@ -157,6 +157,18 @@ const TABLE_COLUMNS: Record<string, readonly string[]> = {
     'notes',
     'updated_at',
   ],
+  tcs_questions: [
+    'id',
+    'subtopic',
+    'title',
+    'difficulty',
+    'url',
+    'is_completed',
+    'revisit',
+    'notes',
+    'sort_order',
+    'updated_at',
+  ],
 };
 
 const INSERT_ORDER = [
@@ -180,6 +192,7 @@ const INSERT_ORDER = [
   'applications',
   'quiz_attempts',
   'finance_tasks',
+  'tcs_questions',
 ] as const;
 
 const DELETE_ORDER = [...INSERT_ORDER].reverse();

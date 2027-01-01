@@ -8,6 +8,7 @@ import { SEED_RESOURCES } from '../data/seedResources';
 import { SEED_SQL_SHEET } from '../data/seedSqlSheet';
 import { SEED_LLM_QUESTIONS } from '../data/seedLlmQuestions';
 import { SEED_FINANCE_TASKS } from '../data/seedFinanceTasks';
+import { SEED_TCS_QUESTIONS } from '../data/seedTcsQuestions';
 
 /**
  * Seeds default placement-prep lists, tags, routine settings, and starter tasks
@@ -34,7 +35,7 @@ export async function seedDatabaseIfNeeded(): Promise<void> {
       ['night_review_enabled', '1'],
       ['night_review_time', '21:30'],
       ['theme_mode', 'dark'],
-      ['accent_color', '#EA8C3A'],
+      ['accent_color', '#34D399'],
     ];
     for (const [k, v] of metaDefaults) {
       await db.runAsync(
@@ -48,8 +49,8 @@ export async function seedDatabaseIfNeeded(): Promise<void> {
       { id: 'list_inbox', name: 'Inbox', color: '#64748B', icon: 'file-tray-outline', isDefault: 1, sortOrder: 0 },
       { id: 'list_dsa', name: 'DSA Prep', color: '#4F46E5', icon: 'code-slash-outline', isDefault: 0, sortOrder: 1 },
       { id: 'list_sql', name: 'SQL & DBMS', color: '#0EA5E9', icon: 'server-outline', isDefault: 0, sortOrder: 2 },
-      { id: 'list_aptitude', name: 'Aptitude & Core', color: '#F59E0B', icon: 'calculator-outline', isDefault: 0, sortOrder: 3 },
-      { id: 'list_apps', name: 'Applications', color: '#10B981', icon: 'briefcase-outline', isDefault: 0, sortOrder: 4 },
+      { id: 'list_aptitude', name: 'Aptitude & Core', color: '#34D399', icon: 'calculator-outline', isDefault: 0, sortOrder: 3 },
+      { id: 'list_apps', name: 'Applications', color: '#34D399', icon: 'briefcase-outline', isDefault: 0, sortOrder: 4 },
     ];
 
     for (const l of defaultLists) {
@@ -64,7 +65,7 @@ export async function seedDatabaseIfNeeded(): Promise<void> {
     const defaultTags = [
       { id: 'tag_dsa', name: 'dsa', color: '#4F46E5' },
       { id: 'tag_sql', name: 'sql', color: '#0EA5E9' },
-      { id: 'tag_aptitude', name: 'aptitude', color: '#F59E0B' },
+      { id: 'tag_aptitude', name: 'aptitude', color: '#34D399' },
       { id: 'tag_revision', name: 'revision', color: '#8B5CF6' },
       { id: 'tag_mock', name: 'mock', color: '#EF4444' },
     ];
@@ -457,7 +458,10 @@ export async function seedResourcesIfNeeded(): Promise<void> {
   const row = await db.getFirstAsync<{ value: string }>(
     `SELECT value FROM app_meta WHERE key = 'resources_seeded'`
   );
-  if (row?.value === '1') {
+  const hyntsRow = await db.getFirstAsync<{ value: string }>(
+    `SELECT value FROM app_meta WHERE key = 'resources_hynts_seeded'`
+  );
+  if (row?.value === '1' && hyntsRow?.value === '1') {
     return;
   }
 
@@ -490,6 +494,9 @@ export async function seedResourcesIfNeeded(): Promise<void> {
 
     await db.runAsync(
       `INSERT OR REPLACE INTO app_meta (key, value) VALUES ('resources_seeded', '1')`
+    );
+    await db.runAsync(
+      `INSERT OR REPLACE INTO app_meta (key, value) VALUES ('resources_hynts_seeded', '1')`
     );
   });
 }
@@ -576,7 +583,7 @@ export async function seedHabitsIfNeeded(): Promise<void> {
       {
         id: 'habit_apply',
         title: 'Apply to 3 companies',
-        color: '#10B981',
+        color: '#34D399',
         icon: 'briefcase-outline',
         target: 5,
         reminder: null,
@@ -584,7 +591,7 @@ export async function seedHabitsIfNeeded(): Promise<void> {
       {
         id: 'habit_paper',
         title: 'Read 1 AI / LLM paper',
-        color: '#F59E0B',
+        color: '#34D399',
         icon: 'book-outline',
         target: 4,
         reminder: null,
@@ -771,6 +778,64 @@ export async function seedFinanceTasksIfNeeded(): Promise<void> {
 
     await db.runAsync(
       `INSERT OR REPLACE INTO app_meta (key, value) VALUES ('finance_seeded', '1')`
+    );
+  });
+}
+
+/**
+ * Seeds the 144 TakeUForward TCS NQT Coding Sheet questions into tcs_questions once.
+ */
+export async function seedTcsQuestionsIfNeeded(): Promise<void> {
+  const db = await getDb();
+  await db.execAsync(`
+    CREATE TABLE IF NOT EXISTS tcs_questions (
+      id TEXT PRIMARY KEY NOT NULL,
+      subtopic TEXT NOT NULL,
+      title TEXT NOT NULL,
+      difficulty TEXT NOT NULL DEFAULT 'Medium' CHECK (difficulty IN ('Easy', 'Medium', 'Hard')),
+      url TEXT NOT NULL DEFAULT '',
+      is_completed INTEGER NOT NULL DEFAULT 0,
+      revisit INTEGER NOT NULL DEFAULT 0,
+      notes TEXT NOT NULL DEFAULT '',
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_tcs_questions_order ON tcs_questions(sort_order);
+  `);
+
+  const row = await db.getFirstAsync<{ value: string }>(
+    `SELECT value FROM app_meta WHERE key = 'tcs_questions_seeded'`
+  );
+  if (row?.value === '1') {
+    return;
+  }
+
+  const now = new Date().toISOString();
+  await db.withTransactionAsync(async () => {
+    const stmt = await db.prepareAsync(
+      `INSERT OR IGNORE INTO tcs_questions (
+        id, subtopic, title, difficulty, url, is_completed, revisit, notes, sort_order, updated_at
+      ) VALUES (?, ?, ?, ?, ?, 0, 0, '', ?, ?)`
+    );
+    try {
+      for (let i = 0; i < SEED_TCS_QUESTIONS.length; i += 1) {
+        const item = SEED_TCS_QUESTIONS[i];
+        await stmt.executeAsync([
+          item.id,
+          item.subtopic,
+          item.title,
+          item.difficulty,
+          item.url,
+          i + 1,
+          now,
+        ]);
+      }
+    } finally {
+      await stmt.finalizeAsync();
+    }
+
+    await db.runAsync(
+      `INSERT OR REPLACE INTO app_meta (key, value) VALUES ('tcs_questions_seeded', '1')`
     );
   });
 }

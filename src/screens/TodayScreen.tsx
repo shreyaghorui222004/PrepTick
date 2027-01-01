@@ -173,7 +173,7 @@ export const TodayScreen: React.FC<{
                   }
                 }}
               >
-                <Ionicons name="flame" size={14} color="#FBBF24" />
+                <Ionicons name="flame" size={14} color="#34D399" />
                 <Text style={styles.habitPillText}>
                   {habits.filter((h) => h.doneToday).length}/{habits.length}
                 </Text>
@@ -186,7 +186,7 @@ export const TodayScreen: React.FC<{
                   onOpenReminders();
                 } else {
                   navigation.navigate('Tasks', {
-                    initialSection: 'sunday',
+                    initialSection: 'habits',
                     nonce: Date.now(),
                   });
                 }
@@ -259,7 +259,7 @@ export const TodayScreen: React.FC<{
               >
                 <View style={styles.barTop}>
                   <Text style={styles.barLabel}>Habits</Text>
-                  <Text style={[styles.barVal, { color: '#FBBF24' }]}>
+                  <Text style={[styles.barVal, { color: '#34D399' }]}>
                     {habitsDoneCount}/{habits.length} done
                   </Text>
                 </View>
@@ -269,7 +269,7 @@ export const TodayScreen: React.FC<{
                       styles.progressFill,
                       {
                         width: `${Math.round(habitRatio * 100)}%`,
-                        backgroundColor: habitRatio >= 1 ? theme.colors.success : '#F59E0B',
+                        backgroundColor: habitRatio >= 1 ? theme.colors.success : '#34D399',
                       },
                     ]}
                   />
@@ -469,7 +469,7 @@ const styles = StyleSheet.create({
   habitPillText: {
     fontSize: 12.5,
     fontWeight: '700',
-    color: '#FBBF24',
+    color: '#34D399',
   },
   routinePill: {
     flexDirection: 'row',

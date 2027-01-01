@@ -116,7 +116,7 @@ export const AuthScreen: React.FC = () => {
             <View style={styles.featurePills}>
               {[
                 ['calendar-outline', 'Feb–Jul Prep Grid & Finance Roadmap'],
-                ['checkbox-outline', 'Sunday NQT Plan, Habits & Finance Roadmap'],
+                ['checkbox-outline', 'Feb–Jul Habits & Finance Roadmap'],
                 ['briefcase-outline', '663 Companies & Applications'],
               ].map(([icon, text]) => (
                 <View key={text} style={styles.featureRow}>
@@ -139,7 +139,7 @@ export const AuthScreen: React.FC = () => {
 
             {(isExpoGo || !nativeAvailable) && (
               <View style={styles.expoGoNotice}>
-                <Ionicons name="information-circle-outline" size={16} color="#FBBF24" />
+                <Ionicons name="information-circle-outline" size={16} color="#34D399" />
                 <Text style={styles.expoGoNoticeText}>
                   {isExpoGo
                     ? 'Running in Expo Go: Native Google Sign-In requires the standalone PrepTick APK (com.preptick.app). Use offline mode in Expo Go.'

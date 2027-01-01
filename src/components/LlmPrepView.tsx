@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   FlatList,
@@ -24,11 +24,14 @@ type StatusFilter = 'all' | 'todo' | 'prepared' | 'revisit';
 
 const DIFF_META: Record<QuestionDifficulty, { color: string; bg: string }> = {
   Easy: { color: '#34D399', bg: '#064E3B' },
-  Medium: { color: '#FBBF24', bg: '#451A03' },
+  Medium: { color: '#34D399', bg: '#12291C' },
   Hard: { color: '#F87171', bg: '#450A0A' },
 };
 
-export const LlmPrepView: React.FC = () => {
+export const LlmPrepView: React.FC<{
+  focusItemId?: string;
+  focusNonce?: number;
+}> = ({ focusItemId, focusNonce }) => {
   const {
     llmQuestions,
     isRefreshing,
@@ -110,6 +113,17 @@ export const LlmPrepView: React.FC = () => {
     setDraftRevisit(item.revisit);
     setModalVisible(true);
   };
+
+  useEffect(() => {
+    if (!focusItemId) return;
+    const target = llmQuestions.find((q) => q.id === focusItemId);
+    if (!target) return;
+    setSelectedCategory(null);
+    setStatusFilter('all');
+    setSelectedDifficulty(null);
+    setSearch('');
+    openEditModal(target);
+  }, [focusItemId, focusNonce, llmQuestions]);
 
   const openCreateModal = () => {
     const cat = categories.find((c) => c.categoryNum === selectedCategory) ?? categories[0];
@@ -365,7 +379,7 @@ export const LlmPrepView: React.FC = () => {
                   <Ionicons
                     name={item.revisit ? 'bookmark' : 'bookmark-outline'}
                     size={18}
-                    color={item.revisit ? '#FBBF24' : theme.colors.textMuted}
+                    color={item.revisit ? '#34D399' : theme.colors.textMuted}
                   />
                 </TouchableOpacity>
               </View>
@@ -508,7 +522,7 @@ export const LlmPrepView: React.FC = () => {
               <Switch
                 value={draftRevisit}
                 onValueChange={setDraftRevisit}
-                trackColor={{ false: theme.colors.border, true: '#FBBF24' }}
+                trackColor={{ false: theme.colors.border, true: '#059669' }}
                 thumbColor="#FFFFFF"
               />
             </View>

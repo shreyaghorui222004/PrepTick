@@ -264,7 +264,7 @@ export const ToolsScreen: React.FC = () => {
                   <Ionicons
                     name="star"
                     size={12}
-                    color={active ? '#FFFFFF' : '#FBBF24'}
+                    color={active ? '#062318' : '#34D399'}
                   />
                 )}
                 <Text style={[styles.chipText, active && styles.chipTextActive]}>
@@ -334,7 +334,7 @@ export const ToolsScreen: React.FC = () => {
                 <Ionicons
                   name={item.isPinned ? 'star' : 'star-outline'}
                   size={18}
-                  color={item.isPinned ? '#FBBF24' : theme.colors.textMuted}
+                  color={item.isPinned ? '#34D399' : theme.colors.textMuted}
                 />
               </TouchableOpacity>
 
@@ -613,7 +613,7 @@ const styles = StyleSheet.create({
     color: theme.colors.textPrimary,
   },
   unverifiedBadge: {
-    backgroundColor: '#451A03',
+    backgroundColor: '#12291C',
     paddingHorizontal: 6,
     paddingVertical: 1,
     borderRadius: 6,
@@ -621,7 +621,7 @@ const styles = StyleSheet.create({
   unverifiedText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#FBBF24',
+    color: '#34D399',
   },
   toolDesc: {
     fontSize: 12.5,

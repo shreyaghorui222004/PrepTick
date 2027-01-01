@@ -1,7 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
-  FlatList,
   Modal,
   RefreshControl,
   ScrollView,
@@ -15,12 +14,16 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { usePrepTick } from '../context/PrepTickContext';
 import { FinanceTaskItem } from '../types/models';
-import { theme } from '../theme/tokens';
+import { getContrastTextColor, theme } from '../theme/tokens';
 import { EmptyState } from './EmptyState';
+import { FilterBottomSheet, UnifiedFilterHeader } from './ListPrimitives';
 
 type StatusFilter = 'all' | 'pending' | 'done';
 
-export const FinanceTodoView: React.FC = () => {
+export const FinanceTodoView: React.FC<{
+  focusItemId?: string;
+  focusNonce?: number;
+}> = ({ focusItemId, focusNonce }) => {
   const {
     financeTasks,
     accentColor,
@@ -34,8 +37,10 @@ export const FinanceTodoView: React.FC = () => {
 
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [selectedWeek, setSelectedWeek] = useState<number | 'all'>('all');
+  const [filterSheetOpen, setFilterSheetOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [collapsedWeeks, setCollapsedWeeks] = useState<Record<number, boolean>>({});
   const [editingNotesId, setEditingNotesId] = useState<string | null>(null);
   const [notesDraft, setNotesDraft] = useState('');
 
@@ -57,8 +62,20 @@ export const FinanceTodoView: React.FC = () => {
       .reduce((acc, t) => acc + t.minutes, 0);
     const totalMins = financeTasks.reduce((acc, t) => acc + t.minutes, 0);
     const nextPending = financeTasks.find((t) => !t.isCompleted) ?? null;
-    return { total, done, pct, doneMins, totalMins, nextPending };
+    const activeWeek = nextPending?.weekNum ?? 1;
+    return { total, done, pct, doneMins, totalMins, nextPending, activeWeek };
   }, [financeTasks]);
+
+  useEffect(() => {
+    if (!focusItemId) return;
+    const target = financeTasks.find((t) => t.id === focusItemId);
+    if (!target) return;
+    setStatusFilter('all');
+    setSelectedWeek('all');
+    setSearch('');
+    setCollapsedWeeks((prev) => ({ ...prev, [target.weekNum]: false }));
+    setExpandedId(target.id);
+  }, [focusItemId, focusNonce, financeTasks]);
 
   const weekMeta = useMemo(() => {
     const map = new Map<
@@ -100,6 +117,44 @@ export const FinanceTodoView: React.FC = () => {
     });
   }, [financeTasks, statusFilter, selectedWeek, search]);
 
+  const weekGroups = useMemo(() => {
+    const map = new Map<
+      number,
+      { weekNum: number; module: string; tasks: FinanceTaskItem[] }
+    >();
+    for (const item of filteredTasks) {
+      const grp = map.get(item.weekNum);
+      if (grp) {
+        grp.tasks.push(item);
+      } else {
+        map.set(item.weekNum, {
+          weekNum: item.weekNum,
+          module: item.module,
+          tasks: [item],
+        });
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => a.weekNum - b.weekNum);
+  }, [filteredTasks]);
+
+  const isWeekExpanded = (weekNum: number): boolean => {
+    if (search.trim().length > 0 || selectedWeek !== 'all') {
+      return true;
+    }
+    if (weekNum in collapsedWeeks) {
+      return !collapsedWeeks[weekNum];
+    }
+    return weekNum === summary.activeWeek;
+  };
+
+  const toggleWeekAccordion = (weekNum: number) => {
+    const currentlyOpen = isWeekExpanded(weekNum);
+    setCollapsedWeeks((prev) => ({
+      ...prev,
+      [weekNum]: currentlyOpen,
+    }));
+  };
+
   const handleOpenNotes = (item: FinanceTaskItem) => {
     setEditingNotesId(item.id);
     setNotesDraft(item.notes);
@@ -129,250 +184,60 @@ export const FinanceTodoView: React.FC = () => {
     setDraftPractice('');
   };
 
-  const renderHeader = () => (
-    <View style={styles.headerBlock}>
-      {/* Hero Progress Card */}
-      <View style={styles.heroCard}>
-        <View style={styles.heroTopRow}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.heroEyebrow}>90-DAY FINANCE ROADMAP</Text>
-            <Text style={styles.heroTitle}>
-              {summary.done} / {summary.total} completed
-            </Text>
-            <Text style={styles.heroSub}>
-              {Math.round(summary.doneMins / 60 * 10) / 10}h /{' '}
-              {Math.round(summary.totalMins / 60 * 10) / 10}h · {summary.pct}% done
-            </Text>
-          </View>
-          <TouchableOpacity
-            style={[styles.addBtn, { backgroundColor: accentColor }]}
-            onPress={() => setAddModalOpen(true)}
-            activeOpacity={0.85}
-          >
-            <Ionicons name="add" size={18} color="#FFFFFF" />
-            <Text style={styles.addBtnText}>Add</Text>
-          </TouchableOpacity>
-        </View>
+  const activeText = getContrastTextColor(accentColor);
 
-        <View style={styles.progressTrack}>
-          <View
-            style={[
-              styles.progressFill,
-              {
-                width: `${summary.pct}%`,
-                backgroundColor:
-                  summary.pct === 100 ? theme.colors.success : accentColor,
-              },
-            ]}
-          />
-        </View>
-
-        {summary.nextPending && (
-          <View style={styles.nextUpBox}>
-            <TouchableOpacity
-              style={[
-                styles.checkbox,
-                summary.nextPending.isCompleted && {
-                  backgroundColor: theme.colors.success,
-                  borderColor: theme.colors.success,
-                },
-              ]}
-              onPress={() =>
-                toggleFinanceTask(
-                  summary.nextPending!.id,
-                  !summary.nextPending!.isCompleted
-                )
-              }
-            >
-              {summary.nextPending.isCompleted && (
-                <Ionicons name="checkmark" size={15} color="#FFFFFF" />
-              )}
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={{ flex: 1 }}
-              onPress={() => {
-                setSelectedWeek('all');
-                setStatusFilter('pending');
-                setExpandedId(summary.nextPending!.id);
-              }}
-            >
-              <Text style={[styles.nextUpLabel, { color: accentColor }]}>
-                UP NEXT · DAY {summary.nextPending.dayNum} · WEEK {summary.nextPending.weekNum}
-              </Text>
-              <Text style={styles.nextUpTitle} numberOfLines={1}>
-                {summary.nextPending.topic}
-              </Text>
-              <Text style={styles.nextUpSub} numberOfLines={1}>
-                {summary.nextPending.practiceTask || summary.nextPending.studyTask}
-              </Text>
-            </TouchableOpacity>
-          </View>
-        )}
-      </View>
-
-      {/* Search */}
-      <View style={styles.searchBox}>
-        <Ionicons name="search" size={17} color={theme.colors.textMuted} />
-        <TextInput
-          style={styles.searchInput}
-          placeholder="Search day, topic, SIP, Varsity, SEBI..."
-          placeholderTextColor={theme.colors.textMuted}
-          value={search}
-          onChangeText={setSearch}
-        />
-        {search.length > 0 && (
-          <TouchableOpacity onPress={() => setSearch('')}>
-            <Ionicons name="close-circle" size={17} color={theme.colors.textMuted} />
-          </TouchableOpacity>
-        )}
-      </View>
-
-      {/* Status Chips */}
-      <View style={styles.statusRow}>
-        {(
-          [
-            { key: 'all', label: `All (${summary.total})` },
-            { key: 'pending', label: `To-Do (${summary.total - summary.done})` },
-            { key: 'done', label: `Done (${summary.done})` },
-          ] as Array<{ key: StatusFilter; label: string }>
-        ).map((tab) => {
-          const active = statusFilter === tab.key;
-          return (
-            <TouchableOpacity
-              key={tab.key}
-              style={[
-                styles.statusChip,
-                active && { backgroundColor: accentColor, borderColor: accentColor },
-              ]}
-              onPress={() => setStatusFilter(tab.key)}
-            >
-              <Text style={[styles.statusText, active && styles.statusTextActive]}>
-                {tab.label}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
-
-      {/* Week Filter Row */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.weekScroll}
-      >
-        <TouchableOpacity
-          style={[
-            styles.weekChip,
-            selectedWeek === 'all' && {
-              borderColor: accentColor,
-              backgroundColor: `${accentColor}22`,
-            },
-          ]}
-          onPress={() => setSelectedWeek('all')}
-        >
-          <Text
-            style={[
-              styles.weekChipText,
-              selectedWeek === 'all' && { color: theme.colors.textPrimary },
-            ]}
-          >
-            All Weeks
-          </Text>
-        </TouchableOpacity>
-        {weekMeta.map((w) => {
-          const active = selectedWeek === w.weekNum;
-          const allWeekDone = w.done === w.total;
-          return (
-            <TouchableOpacity
-              key={w.weekNum}
-              style={[
-                styles.weekChip,
-                active && {
-                  borderColor: accentColor,
-                  backgroundColor: `${accentColor}22`,
-                },
-              ]}
-              onPress={() => setSelectedWeek(w.weekNum)}
-            >
-              <Text
-                style={[
-                  styles.weekChipText,
-                  active && { color: theme.colors.textPrimary },
-                  allWeekDone && !active && { color: theme.colors.success },
-                ]}
-              >
-                W{w.weekNum} · {w.module} ({w.done}/{w.total})
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </ScrollView>
-    </View>
-  );
-
-  const renderItem = ({ item }: { item: FinanceTaskItem }) => {
+  const renderTaskRow = (item: FinanceTaskItem) => {
     const expanded = expandedId === item.id;
     const isEditingNotes = editingNotesId === item.id;
 
     return (
       <View
-        style={[
-          styles.taskCard,
-          item.isCompleted && styles.taskCardDone,
-        ]}
+        key={item.id}
+        style={[styles.taskCard, item.isCompleted && styles.taskCardDone]}
       >
         <View style={styles.taskRow}>
           <TouchableOpacity
-            style={[
-              styles.checkbox,
-              item.isCompleted && {
-                backgroundColor: theme.colors.success,
-                borderColor: theme.colors.success,
-              },
-            ]}
+            style={styles.touchTarget48}
             onPress={() => toggleFinanceTask(item.id, !item.isCompleted)}
-            hitSlop={8}
+            accessibilityLabel={item.isCompleted ? 'Mark incomplete' : 'Mark complete'}
           >
-            {item.isCompleted && <Ionicons name="checkmark" size={15} color="#FFFFFF" />}
+            <View
+              style={[
+                styles.checkbox,
+                { borderColor: accentColor },
+                item.isCompleted && {
+                  backgroundColor: theme.colors.success,
+                  borderColor: theme.colors.success,
+                },
+              ]}
+            >
+              {item.isCompleted && (
+                <Ionicons name="checkmark" size={14} color={theme.colors.onAccent} />
+              )}
+            </View>
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={{ flex: 1 }}
+            style={styles.taskBody}
             onPress={() => setExpandedId(expanded ? null : item.id)}
             activeOpacity={0.8}
           >
-            <View style={styles.metaRow}>
-              <View style={[styles.dayBadge, { backgroundColor: `${accentColor}22` }]}>
-                <Text style={[styles.dayBadgeText, { color: accentColor }]}>
-                  Day {item.dayNum} · W{item.weekNum}
-                </Text>
-              </View>
-              <Text style={styles.moduleLabel} numberOfLines={1}>
-                {item.module}
-              </Text>
-              <Text style={styles.minBadge}>{item.minutes}m</Text>
-            </View>
-
             <Text
-              style={[
-                styles.topicTitle,
-                item.isCompleted && styles.topicTitleDone,
-              ]}
+              style={[styles.topicTitle, item.isCompleted && styles.topicTitleDone]}
+              numberOfLines={2}
             >
               {item.topic}
             </Text>
-
-            {!expanded && (
-              <Text style={styles.previewLine} numberOfLines={1}>
-                {item.studyTask}
-              </Text>
-            )}
+            <Text style={styles.metaLine} numberOfLines={1}>
+              Day {item.dayNum} · {item.minutes}m
+              {item.notes ? ' · Note' : ''}
+            </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
             onPress={() => setExpandedId(expanded ? null : item.id)}
-            hitSlop={8}
-            style={styles.expandIcon}
+            style={styles.touchTarget48}
+            accessibilityLabel="Toggle task details"
           >
             <Ionicons
               name={expanded ? 'chevron-up' : 'chevron-down'}
@@ -424,7 +289,9 @@ export const FinanceTodoView: React.FC = () => {
                     style={[styles.notesSaveBtn, { backgroundColor: accentColor }]}
                     onPress={() => handleSaveNotes(item.id)}
                   >
-                    <Text style={styles.notesSaveText}>Save Note</Text>
+                    <Text style={[styles.notesSaveText, { color: activeText }]}>
+                      Save Note
+                    </Text>
                   </TouchableOpacity>
                 </View>
               </View>
@@ -454,7 +321,7 @@ export const FinanceTodoView: React.FC = () => {
                       ])
                     }
                   >
-                    <Ionicons name="trash-outline" size={14} color={theme.colors.danger} />
+                    <Ionicons name="trash-outline" size={14} color={theme.colors.missed} />
                     <Text style={styles.deleteText}>Delete</Text>
                   </TouchableOpacity>
                 )}
@@ -475,21 +342,241 @@ export const FinanceTodoView: React.FC = () => {
 
   return (
     <View style={styles.container}>
-      <FlatList
-        data={filteredTasks}
-        keyExtractor={(item) => item.id}
-        renderItem={renderItem}
-        ListHeaderComponent={renderHeader}
+      <ScrollView
+        style={{ flex: 1 }}
         contentContainerStyle={styles.listContent}
         refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={refreshAll} />}
-        ListEmptyComponent={
+      >
+        {/* Pinned Up Next Card First */}
+        {summary.nextPending && (
+          <View style={styles.nextUpCard}>
+            <TouchableOpacity
+              style={styles.touchTarget48}
+              onPress={() =>
+                toggleFinanceTask(
+                  summary.nextPending!.id,
+                  !summary.nextPending!.isCompleted
+                )
+              }
+              accessibilityLabel="Complete Up Next task"
+            >
+              <View style={[styles.checkbox, { borderColor: accentColor }]} />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={{ flex: 1 }}
+              onPress={() => {
+                setSelectedWeek('all');
+                setStatusFilter('all');
+                setCollapsedWeeks((prev) => ({
+                  ...prev,
+                  [summary.nextPending!.weekNum]: false,
+                }));
+                setExpandedId(summary.nextPending!.id);
+              }}
+            >
+              <Text style={[styles.nextUpLabel, { color: accentColor }]}>
+                UP NEXT · DAY {summary.nextPending.dayNum} · WEEK{' '}
+                {summary.nextPending.weekNum}
+              </Text>
+              <Text style={styles.nextUpTitle} numberOfLines={1}>
+                {summary.nextPending.topic}
+              </Text>
+              <Text style={styles.nextUpSub} numberOfLines={1}>
+                {summary.nextPending.practiceTask || summary.nextPending.studyTask}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {/* Compact Progress Card */}
+        <View style={styles.heroCard}>
+          <View style={styles.heroTopRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.heroTitle}>
+                {summary.done} / {summary.total} Finance Days
+              </Text>
+              <Text style={styles.heroSub}>
+                {Math.round((summary.doneMins / 60) * 10) / 10}h /{' '}
+                {Math.round((summary.totalMins / 60) * 10) / 10}h · {summary.pct}% done
+              </Text>
+            </View>
+            <TouchableOpacity
+              style={[styles.addBtn, { backgroundColor: accentColor }]}
+              onPress={() => setAddModalOpen(true)}
+              activeOpacity={0.85}
+            >
+              <Ionicons name="add" size={18} color={activeText} />
+              <Text style={[styles.addBtnText, { color: activeText }]}>Add</Text>
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.progressTrack}>
+            <View
+              style={[
+                styles.progressFill,
+                {
+                  width: `${summary.pct}%`,
+                  backgroundColor:
+                    summary.pct === 100 ? theme.colors.success : accentColor,
+                },
+              ]}
+            />
+          </View>
+        </View>
+
+        {/* Search + Single Filter Chip Row */}
+        <View style={styles.filterHeaderOffset}>
+          <UnifiedFilterHeader
+            search={search}
+            onChangeSearch={setSearch}
+            placeholder="Search day, topic, SIP, Varsity, SEBI..."
+            accentColor={accentColor}
+            extraFilterCount={selectedWeek !== 'all' ? 1 : 0}
+            onOpenFilters={() => setFilterSheetOpen(true)}
+            chips={[
+              {
+                key: 'all',
+                label: `All (${summary.total})`,
+                active: statusFilter === 'all',
+                onPress: () => setStatusFilter('all'),
+              },
+              {
+                key: 'pending',
+                label: `To Do (${summary.total - summary.done})`,
+                active: statusFilter === 'pending',
+                onPress: () =>
+                  setStatusFilter(statusFilter === 'pending' ? 'all' : 'pending'),
+              },
+              {
+                key: 'done',
+                label: `Done (${summary.done})`,
+                active: statusFilter === 'done',
+                onPress: () =>
+                  setStatusFilter(statusFilter === 'done' ? 'all' : 'done'),
+              },
+            ]}
+          />
+        </View>
+
+        {/* Collapsible Weekly Sections */}
+        {weekGroups.length === 0 ? (
           <EmptyState
             icon="checkbox-outline"
-            title="No matching tasks"
-            subtitle="Try clearing your search or switching Week / To-Do filters."
+            title="No matching finance tasks"
+            subtitle="Clear your week, search, or status filters to view the roadmap."
+            actionLabel="Reset Filters"
+            onAction={() => {
+              setSelectedWeek('all');
+              setStatusFilter('all');
+              setSearch('');
+            }}
           />
-        }
-      />
+        ) : (
+          weekGroups.map((group) => {
+            const open = isWeekExpanded(group.weekNum);
+            const weekDoneCount = group.tasks.filter((t) => t.isCompleted).length;
+            const metaInfo = weekMeta.find((w) => w.weekNum === group.weekNum);
+            const totalDoneInWeek = metaInfo?.done ?? weekDoneCount;
+            const totalInWeek = metaInfo?.total ?? group.tasks.length;
+            const isComplete = totalDoneInWeek === totalInWeek;
+
+            return (
+              <View key={group.weekNum} style={styles.weekSection}>
+                <TouchableOpacity
+                  style={styles.weekHeaderCard}
+                  onPress={() => toggleWeekAccordion(group.weekNum)}
+                  activeOpacity={0.8}
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.weekHeaderTitle}>
+                      Week {group.weekNum} · {group.module}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.weekHeaderMeta,
+                        isComplete && { color: theme.colors.success },
+                      ]}
+                    >
+                      {totalDoneInWeek}/{totalInWeek} completed
+                    </Text>
+                  </View>
+                  <Ionicons
+                    name={open ? 'chevron-up' : 'chevron-down'}
+                    size={18}
+                    color={theme.colors.textSecondary}
+                  />
+                </TouchableOpacity>
+
+                {open && (
+                  <View style={styles.weekTasksWrap}>
+                    {group.tasks.map(renderTaskRow)}
+                  </View>
+                )}
+              </View>
+            );
+          })
+        )}
+      </ScrollView>
+
+      {/* Week Filter Bottom Sheet */}
+      <FilterBottomSheet
+        visible={filterSheetOpen}
+        title="Filter by Week"
+        accentColor={accentColor}
+        onClose={() => setFilterSheetOpen(false)}
+        onClear={() => {
+          setSelectedWeek('all');
+          setFilterSheetOpen(false);
+        }}
+      >
+        <View style={styles.weekGrid}>
+          <TouchableOpacity
+            style={[
+              styles.sheetChip,
+              selectedWeek === 'all' && {
+                backgroundColor: accentColor,
+                borderColor: accentColor,
+              },
+            ]}
+            onPress={() => setSelectedWeek('all')}
+          >
+            <Text
+              style={[
+                styles.sheetChipText,
+                selectedWeek === 'all' && { color: activeText, fontWeight: '700' },
+              ]}
+            >
+              All Weeks ({summary.done}/{summary.total})
+            </Text>
+          </TouchableOpacity>
+          {weekMeta.map((w) => {
+            const active = selectedWeek === w.weekNum;
+            return (
+              <TouchableOpacity
+                key={w.weekNum}
+                style={[
+                  styles.sheetChip,
+                  active && {
+                    backgroundColor: accentColor,
+                    borderColor: accentColor,
+                  },
+                ]}
+                onPress={() => setSelectedWeek(w.weekNum)}
+              >
+                <Text
+                  style={[
+                    styles.sheetChipText,
+                    active && { color: activeText, fontWeight: '700' },
+                  ]}
+                >
+                  W{w.weekNum} · {w.module} ({w.done}/{w.total})
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      </FilterBottomSheet>
 
       {/* Add Custom To-Do Modal */}
       <Modal
@@ -503,13 +590,16 @@ export const FinanceTodoView: React.FC = () => {
             <TouchableOpacity onPress={() => setAddModalOpen(false)}>
               <Text style={styles.cancelText}>Cancel</Text>
             </TouchableOpacity>
-            <Text style={styles.modalTitle}>Add Finance / Study To-Do</Text>
+            <Text style={styles.modalTitle}>Add Finance To-Do</Text>
             <TouchableOpacity onPress={handleCreateCustom}>
               <Text style={[styles.saveText, { color: accentColor }]}>Save</Text>
             </TouchableOpacity>
           </View>
 
-          <ScrollView contentContainerStyle={styles.modalBody} keyboardShouldPersistTaps="handled">
+          <ScrollView
+            contentContainerStyle={styles.modalBody}
+            keyboardShouldPersistTaps="handled"
+          >
             <Text style={styles.fieldLabel}>Topic Title *</Text>
             <TextInput
               style={styles.fieldInput}
@@ -579,340 +669,310 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   listContent: {
-    paddingHorizontal: 16,
+    paddingHorizontal: theme.spacing.lg,
+    paddingTop: theme.spacing.sm,
     paddingBottom: 32,
-    gap: 10,
+    gap: theme.spacing.md,
   },
-  headerBlock: {
-    paddingTop: 8,
-    paddingBottom: 4,
-    gap: 10,
+  filterHeaderOffset: {
+    marginHorizontal: -theme.spacing.lg,
+  },
+  nextUpCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.xs,
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.radius.lg,
+    borderWidth: 1,
+    borderColor: theme.colors.primary,
+    paddingRight: theme.spacing.md,
+    paddingVertical: theme.spacing.sm,
+  },
+  nextUpLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.5,
+  },
+  nextUpTitle: {
+    fontSize: theme.typography.item,
+    fontWeight: '700',
+    color: theme.colors.textPrimary,
+    marginTop: 2,
+  },
+  nextUpSub: {
+    fontSize: theme.typography.meta,
+    color: theme.colors.textSecondary,
+    marginTop: 2,
   },
   heroCard: {
     backgroundColor: theme.colors.surface,
+    borderRadius: theme.radius.lg,
     borderWidth: 1,
     borderColor: theme.colors.border,
-    borderTopColor: theme.colors.glossBorder,
-    borderRadius: theme.radius.lg,
-    padding: 15,
-    gap: 10,
+    padding: theme.spacing.lg,
+    gap: theme.spacing.sm,
   },
   heroTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 10,
-  },
-  heroEyebrow: {
-    fontSize: 10.5,
-    fontWeight: '800',
-    letterSpacing: 0.9,
-    color: theme.colors.textMuted,
+    gap: theme.spacing.sm,
   },
   heroTitle: {
-    fontSize: 20,
-    fontWeight: '800',
+    fontSize: theme.typography.item,
+    fontWeight: '700',
     color: theme.colors.textPrimary,
-    marginTop: 2,
+    fontVariant: ['tabular-nums'],
   },
   heroSub: {
-    fontSize: 12,
+    fontSize: theme.typography.meta,
     color: theme.colors.textSecondary,
     marginTop: 2,
+    fontVariant: ['tabular-nums'],
   },
   addBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
+    minHeight: 40,
+    paddingHorizontal: 14,
+    borderRadius: theme.radius.sm,
   },
   addBtnText: {
-    fontSize: 13,
+    fontSize: theme.typography.meta,
     fontWeight: '700',
-    color: '#FFFFFF',
   },
   progressTrack: {
-    height: 7,
-    borderRadius: 4,
+    height: 6,
+    borderRadius: 3,
     backgroundColor: theme.colors.surfaceAlt,
     overflow: 'hidden',
   },
   progressFill: {
     height: '100%',
-    borderRadius: 4,
+    borderRadius: 3,
   },
-  nextUpBox: {
+  weekSection: {
+    gap: theme.spacing.sm,
+  },
+  weekHeaderCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    backgroundColor: theme.colors.background,
+    justifyContent: 'space-between',
+    minHeight: 52,
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.radius.lg,
     borderWidth: 1,
     borderColor: theme.colors.border,
-    borderRadius: theme.radius.md,
-    padding: 11,
+    paddingHorizontal: theme.spacing.lg,
+    paddingVertical: theme.spacing.sm,
+  },
+  weekHeaderTitle: {
+    fontSize: theme.typography.body,
+    fontWeight: '700',
+    color: theme.colors.textPrimary,
+  },
+  weekHeaderMeta: {
+    fontSize: theme.typography.meta,
+    color: theme.colors.textSecondary,
     marginTop: 2,
+    fontVariant: ['tabular-nums'],
   },
-  nextUpLabel: {
-    fontSize: 10.5,
-    fontWeight: '800',
-    letterSpacing: 0.6,
-  },
-  nextUpTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: theme.colors.textPrimary,
-    marginTop: 1,
-  },
-  nextUpSub: {
-    fontSize: 12,
-    color: theme.colors.textSecondary,
-    marginTop: 1,
-  },
-  searchBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: theme.colors.surface,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    borderRadius: theme.radius.md,
-    paddingHorizontal: 12,
-    height: 42,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 13.5,
-    color: theme.colors.textPrimary,
-  },
-  statusRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  statusChip: {
-    flex: 1,
-    alignItems: 'center',
-    paddingVertical: 7,
-    borderRadius: theme.radius.sm,
-    backgroundColor: theme.colors.surface,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-  },
-  statusText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: theme.colors.textSecondary,
-  },
-  statusTextActive: {
-    color: '#FFFFFF',
-  },
-  weekScroll: {
-    gap: 8,
-    paddingVertical: 2,
-  },
-  weekChip: {
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-    borderRadius: 999,
-    backgroundColor: theme.colors.surface,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-  },
-  weekChipText: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    color: theme.colors.textSecondary,
+  weekTasksWrap: {
+    gap: theme.spacing.sm,
   },
   taskCard: {
     backgroundColor: theme.colors.surface,
+    borderRadius: theme.radius.lg,
     borderWidth: 1,
     borderColor: theme.colors.border,
-    borderRadius: theme.radius.md,
-    padding: 13,
+    paddingVertical: 4,
+    paddingHorizontal: 4,
   },
   taskCardDone: {
     opacity: 0.72,
-    borderColor: 'rgba(16, 185, 129, 0.35)',
   },
   taskRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 11,
+    alignItems: 'center',
   },
-  checkbox: {
-    width: 24,
-    height: 24,
-    borderRadius: 7,
-    borderWidth: 2,
-    borderColor: theme.colors.textMuted,
+  touchTarget48: {
+    width: 48,
+    height: 48,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 2,
   },
-  metaRow: {
-    flexDirection: 'row',
+  checkbox: {
+    width: 22,
+    height: 22,
+    borderRadius: 7,
+    borderWidth: 2,
     alignItems: 'center',
-    gap: 7,
-    marginBottom: 4,
+    justifyContent: 'center',
   },
-  dayBadge: {
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 6,
-  },
-  dayBadgeText: {
-    fontSize: 10.5,
-    fontWeight: '800',
-  },
-  moduleLabel: {
+  taskBody: {
     flex: 1,
-    fontSize: 11.5,
-    fontWeight: '600',
-    color: theme.colors.textSecondary,
-  },
-  minBadge: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: theme.colors.textMuted,
+    paddingVertical: 6,
   },
   topicTitle: {
-    fontSize: 15,
-    fontWeight: '700',
+    fontSize: theme.typography.item,
+    fontWeight: '600',
     color: theme.colors.textPrimary,
-    lineHeight: 20,
+    lineHeight: 21,
   },
   topicTitleDone: {
     textDecorationLine: 'line-through',
     color: theme.colors.textSecondary,
   },
-  previewLine: {
-    fontSize: 12.5,
+  metaLine: {
+    fontSize: theme.typography.meta,
     color: theme.colors.textSecondary,
-    marginTop: 3,
-  },
-  expandIcon: {
-    paddingTop: 4,
+    marginTop: 2,
+    fontVariant: ['tabular-nums'],
   },
   detailsBox: {
-    marginTop: 12,
-    paddingTop: 11,
+    paddingHorizontal: theme.spacing.md,
+    paddingBottom: theme.spacing.md,
+    paddingTop: theme.spacing.sm,
     borderTopWidth: 1,
     borderTopColor: theme.colors.border,
-    gap: 10,
+    gap: theme.spacing.sm,
   },
   detailBlock: {
-    gap: 3,
+    gap: 2,
   },
   detailLabel: {
-    fontSize: 10.5,
-    fontWeight: '800',
-    letterSpacing: 0.6,
-    color: theme.colors.success,
+    fontSize: 11,
+    fontWeight: '700',
+    color: theme.colors.primary,
+    letterSpacing: 0.5,
   },
   detailText: {
-    fontSize: 13,
+    fontSize: theme.typography.body,
     color: theme.colors.textPrimary,
-    lineHeight: 19,
+    lineHeight: 20,
   },
   sourceRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: theme.colors.background,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderRadius: 8,
   },
   sourceText: {
-    flex: 1,
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: theme.typography.meta,
     color: theme.colors.textSecondary,
   },
   actionFooter: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    marginTop: 2,
   },
   noteChipBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    paddingVertical: 4,
+    minHeight: 40,
+    paddingHorizontal: 12,
+    borderRadius: theme.radius.sm,
+    backgroundColor: theme.colors.surfaceAlt,
   },
   noteChipText: {
-    fontSize: 12.5,
-    fontWeight: '700',
+    fontSize: theme.typography.meta,
+    fontWeight: '600',
   },
   deleteBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingVertical: 4,
+    gap: 5,
+    minHeight: 40,
+    paddingHorizontal: 12,
+    borderRadius: theme.radius.sm,
+    backgroundColor: theme.colors.dangerSoft,
   },
   deleteText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: theme.colors.danger,
+    fontSize: theme.typography.meta,
+    fontWeight: '600',
+    color: theme.colors.missed,
   },
   notesEditBox: {
-    gap: 8,
+    gap: theme.spacing.sm,
   },
   notesInput: {
-    backgroundColor: theme.colors.background,
+    backgroundColor: theme.colors.surfaceAlt,
+    borderRadius: theme.radius.sm,
     borderWidth: 1,
     borderColor: theme.colors.border,
-    borderRadius: theme.radius.sm,
     padding: 10,
-    minHeight: 74,
-    fontSize: 13,
     color: theme.colors.textPrimary,
+    fontSize: theme.typography.body,
+    minHeight: 72,
     textAlignVertical: 'top',
   },
   notesActions: {
     flexDirection: 'row',
     justifyContent: 'flex-end',
-    gap: 8,
+    gap: theme.spacing.sm,
   },
   notesCancelBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 8,
+    minHeight: 44,
+    paddingHorizontal: 16,
+    borderRadius: theme.radius.sm,
     backgroundColor: theme.colors.surfaceAlt,
+    justifyContent: 'center',
   },
   notesCancelText: {
-    fontSize: 12.5,
+    fontSize: theme.typography.body,
     fontWeight: '600',
     color: theme.colors.textSecondary,
   },
   notesSaveBtn: {
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 8,
+    minHeight: 44,
+    paddingHorizontal: 16,
+    borderRadius: theme.radius.sm,
+    justifyContent: 'center',
   },
   notesSaveText: {
-    fontSize: 12.5,
+    fontSize: theme.typography.body,
     fontWeight: '700',
-    color: '#FFFFFF',
   },
   savedNoteCard: {
-    backgroundColor: theme.colors.background,
+    backgroundColor: theme.colors.surfaceAlt,
+    borderRadius: theme.radius.sm,
+    padding: 10,
     borderWidth: 1,
     borderColor: theme.colors.border,
-    borderRadius: 8,
-    padding: 10,
-    gap: 3,
   },
   savedNoteLabel: {
     fontSize: 10,
-    fontWeight: '800',
-    color: theme.colors.textMuted,
+    fontWeight: '700',
+    color: theme.colors.textSecondary,
+    marginBottom: 2,
   },
   savedNoteText: {
-    fontSize: 12.5,
+    fontSize: theme.typography.meta,
     color: theme.colors.textPrimary,
     lineHeight: 18,
+  },
+  weekGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: theme.spacing.sm,
+    marginBottom: theme.spacing.sm,
+  },
+  sheetChip: {
+    minHeight: 40,
+    paddingHorizontal: 14,
+    borderRadius: theme.radius.full,
+    backgroundColor: theme.colors.surfaceAlt,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    justifyContent: 'center',
+  },
+  sheetChipText: {
+    fontSize: theme.typography.meta,
+    fontWeight: '600',
+    color: theme.colors.textPrimary,
+    fontVariant: ['tabular-nums'],
   },
   modalSafe: {
     flex: 1,
@@ -920,55 +980,54 @@ const styles = StyleSheet.create({
   },
   modalHeader: {
     flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    backgroundColor: theme.colors.surface,
+    alignItems: 'center',
+    paddingHorizontal: theme.spacing.lg,
+    paddingVertical: theme.spacing.md,
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.border,
   },
   cancelText: {
-    fontSize: 15,
-    fontWeight: '600',
+    fontSize: theme.typography.body,
     color: theme.colors.textSecondary,
+    fontWeight: '600',
   },
   modalTitle: {
-    fontSize: 16,
-    fontWeight: '800',
+    fontSize: theme.typography.item,
+    fontWeight: '700',
     color: theme.colors.textPrimary,
   },
   saveText: {
-    fontSize: 15,
+    fontSize: theme.typography.body,
     fontWeight: '700',
   },
   modalBody: {
-    padding: 16,
-    gap: 10,
+    padding: theme.spacing.lg,
+    gap: theme.spacing.sm,
   },
   fieldLabel: {
-    fontSize: 11.5,
+    fontSize: theme.typography.meta,
     fontWeight: '700',
     color: theme.colors.textSecondary,
-    textTransform: 'uppercase',
     marginTop: 4,
   },
   fieldInput: {
+    minHeight: 48,
     backgroundColor: theme.colors.surface,
     borderWidth: 1,
     borderColor: theme.colors.border,
-    borderRadius: theme.radius.md,
-    paddingHorizontal: 12,
+    borderRadius: theme.radius.sm,
+    paddingHorizontal: theme.spacing.md,
     paddingVertical: 10,
-    fontSize: 14,
     color: theme.colors.textPrimary,
+    fontSize: theme.typography.body,
   },
   fieldMulti: {
-    minHeight: 72,
+    minHeight: 76,
     textAlignVertical: 'top',
   },
   rowInputs: {
     flexDirection: 'row',
-    gap: 10,
+    gap: theme.spacing.sm,
   },
 });

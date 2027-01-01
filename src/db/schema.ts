@@ -114,7 +114,7 @@ CREATE TABLE IF NOT EXISTS placement_questions (
 CREATE TABLE IF NOT EXISTS habits (
   id TEXT PRIMARY KEY NOT NULL,
   title TEXT NOT NULL,
-  color TEXT NOT NULL DEFAULT '#10B981',
+  color TEXT NOT NULL DEFAULT '#34D399',
   icon TEXT NOT NULL DEFAULT 'flame-outline',
   target_days_per_week INTEGER NOT NULL DEFAULT 7,
   reminder_time TEXT,
@@ -262,6 +262,19 @@ CREATE TABLE IF NOT EXISTS finance_tasks (
   is_completed INTEGER NOT NULL DEFAULT 0,
   completed_at TEXT,
   notes TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS tcs_questions (
+  id TEXT PRIMARY KEY NOT NULL,
+  subtopic TEXT NOT NULL,
+  title TEXT NOT NULL,
+  difficulty TEXT NOT NULL DEFAULT 'Medium' CHECK (difficulty IN ('Easy', 'Medium', 'Hard')),
+  url TEXT NOT NULL DEFAULT '',
+  is_completed INTEGER NOT NULL DEFAULT 0,
+  revisit INTEGER NOT NULL DEFAULT 0,
+  notes TEXT NOT NULL DEFAULT '',
+  sort_order INTEGER NOT NULL DEFAULT 0,
   updated_at TEXT NOT NULL
 );
 

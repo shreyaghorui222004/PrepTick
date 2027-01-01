@@ -1,23 +1,22 @@
 import { Priority } from '../types/models';
 
 export const ACCENT_PRESETS = [
-  { name: 'Cozy Amber', value: '#EA8C3A' },
+  { name: 'Emerald Green', value: '#34D399' },
+  { name: 'Calm Teal', value: '#2DD4BF' },
+  { name: 'Ocean', value: '#38BDF8' },
   { name: 'Lavender', value: '#818CF8' },
-  { name: 'Indigo', value: '#6366F1' },
-  { name: 'Emerald', value: '#10B981' },
-  { name: 'Ocean', value: '#0EA5E9' },
   { name: 'Rose', value: '#F43F5E' },
 ];
 
 export const LIST_COLOR_PALETTE = [
-  '#EA8C3A',
+  '#34D399',
+  '#2DD4BF',
+  '#38BDF8',
   '#818CF8',
   '#10B981',
-  '#0EA5E9',
-  '#F59E0B',
-  '#F43F5E',
   '#EC4899',
-  '#717684',
+  '#E5484D',
+  '#64748B',
 ];
 
 export const LIST_ICON_OPTIONS = [
@@ -33,23 +32,26 @@ export const LIST_ICON_OPTIONS = [
 
 export const theme = {
   colors: {
-    // Eye-comfortable neutral obsidian & smoked glass palette (no harsh blue cast)
+    // Smoked glass obsidian palette with calm Emerald Green (#34D399) accent
     background: '#0C0D11',
     surface: '#15161D',
     surfaceAlt: '#1F2029',
     border: '#282A35',
-    glossBorder: 'rgba(255, 255, 255, 0.10)',
-    textPrimary: '#ECEEF3',
-    textSecondary: '#9EA3B0',
-    textMuted: '#686D7A',
-    primary: '#EA8C3A',
-    primaryText: '#FDBA74',
-    primarySoft: '#2B1F16',
-    success: '#22C55E',
+    glossBorder: 'rgba(255, 255, 255, 0.08)',
+    textPrimary: '#F3F2EF',
+    textSecondary: '#9A9CAB',
+    textMuted: '#9A9CAB',
+    primary: '#34D399',
+    primaryText: '#34D399',
+    onAccent: '#062318',
+    primarySoft: '#12291C',
+    done: '#34D399',
+    missed: '#E5484D',
+    success: '#34D399',
     successSoft: '#12291C',
-    warning: '#F59E0B',
-    warningSoft: '#2D1D0D',
-    danger: '#F87171',
+    warning: '#38BDF8',
+    warningSoft: '#152530',
+    danger: '#E5484D',
     dangerSoft: '#2E1418',
   },
   spacing: {
@@ -61,19 +63,35 @@ export const theme = {
     xxl: 24,
   },
   radius: {
-    sm: 8,
-    md: 12,
+    sm: 10,
+    md: 10,
     lg: 16,
     full: 999,
   },
+  typography: {
+    title: 24,
+    item: 16,
+    body: 14,
+    meta: 12,
+  },
 };
+
+export function getContrastTextColor(hex: string): string {
+  const clean = hex.replace('#', '');
+  if (clean.length !== 6) return '#062318';
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return luminance > 0.45 ? '#062318' : '#F3F2EF';
+}
 
 export const PRIORITY_META: Record<
   Priority,
   { label: string; color: string; softBg: string; shortLabel: string }
 > = {
-  0: { label: 'None', color: '#787D8A', softBg: '#1F2029', shortLabel: 'None' },
+  0: { label: 'None', color: '#9A9CAB', softBg: '#1F2029', shortLabel: 'None' },
   1: { label: 'Low', color: '#38BDF8', softBg: '#152530', shortLabel: 'Low' },
-  2: { label: 'Medium', color: '#FBBF24', softBg: '#2D1D0D', shortLabel: 'Med' },
-  3: { label: 'High', color: '#F87171', softBg: '#2E1418', shortLabel: 'High' },
+  2: { label: 'Medium', color: '#34D399', softBg: '#12291C', shortLabel: 'Med' },
+  3: { label: 'High', color: '#E5484D', softBg: '#2E1418', shortLabel: 'High' },
 };

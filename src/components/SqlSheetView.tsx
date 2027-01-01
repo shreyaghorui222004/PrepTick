@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   FlatList,
   Linking,
@@ -29,7 +29,7 @@ const SQL_CATEGORIES = [
 
 const DIFF_META: Record<QuestionDifficulty, { color: string; bg: string }> = {
   Easy: { color: '#34D399', bg: '#064E3B' },
-  Medium: { color: '#FBBF24', bg: '#451A03' },
+  Medium: { color: '#34D399', bg: '#12291C' },
   Hard: { color: '#F87171', bg: '#450A0A' },
 };
 
@@ -38,13 +38,16 @@ const STATUS_META: Record<
   { label: string; color: string; bg: string; next: QuestionStatus }
 > = {
   'To Solve': { label: 'Not started', color: '#9EA3B0', bg: '#1F2029', next: 'Attempted' },
-  Attempted: { label: 'In progress', color: '#FBBF24', bg: '#2D1D0D', next: 'Solved' },
+  Attempted: { label: 'In progress', color: '#34D399', bg: '#12291C', next: 'Solved' },
   Solved: { label: 'Done', color: '#34D399', bg: '#12291C', next: 'To Solve' },
 };
 
 type SqlStatusFilter = 'all' | QuestionStatus | 'revise';
 
-export const SqlSheetView: React.FC = () => {
+export const SqlSheetView: React.FC<{
+  focusItemId?: string;
+  focusNonce?: number;
+}> = ({ focusItemId, focusNonce }) => {
   const {
     placementQuestions,
     isRefreshing,
@@ -65,6 +68,18 @@ export const SqlSheetView: React.FC = () => {
     const onlySql = placementQuestions.filter((q) => q.topic === 'SQL');
     return [...onlySql].sort((a, b) => a.id.localeCompare(b.id));
   }, [placementQuestions]);
+
+  useEffect(() => {
+    if (!focusItemId) return;
+    const target = sqlItems.find((q) => q.id === focusItemId);
+    if (!target) return;
+    setSelectedCat(null);
+    setStatusFilter('all');
+    setDifficultyFilter(null);
+    setSearch('');
+    setEditingQuestion(target);
+    setEditorVisible(true);
+  }, [focusItemId, focusNonce, sqlItems]);
 
   const categoryStats = useMemo(() => {
     const map = new Map<string, { total: number; done: number }>();
@@ -337,7 +352,7 @@ export const SqlSheetView: React.FC = () => {
                     <Ionicons
                       name={item.revisit ? 'bookmark' : 'bookmark-outline'}
                       size={18}
-                      color={item.revisit ? '#FBBF24' : theme.colors.textMuted}
+                      color={item.revisit ? '#34D399' : theme.colors.textMuted}
                     />
                   </TouchableOpacity>
 

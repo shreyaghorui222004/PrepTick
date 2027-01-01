@@ -36,7 +36,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   nativeGlow: {
-    shadowColor: '#FACC15',
+    shadowColor: '#34D399',
     shadowOpacity: 0.45,
     shadowRadius: 14,
     shadowOffset: { width: 0, height: 2 },

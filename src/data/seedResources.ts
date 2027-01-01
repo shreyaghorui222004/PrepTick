@@ -33,10 +33,10 @@ const RAW_RESOURCES: RawResourceTuple[] = [
   ['Startup & AI Discovery', 'Interviews by AI', 'AI interview preparation', 'https://interviewsby.ai/', 'interviewsby.ai', '#8B5CF6'],
   ['Startup & AI Discovery', 'BetaList', 'Discover upcoming startups · possible match', 'https://betalist.com/', 'betalist.com', '#EC4899'],
   ['Startup & AI Discovery', 'TrustMRR', 'Research and discover SaaS startups', 'https://trustmrr.com/', 'trustmrr.com', '#10B981'],
-  ['Startup & AI Discovery', 'Microlaunch', 'Discover technology products', 'https://microlaunch.net/', 'microlaunch.net', '#F59E0B'],
+  ['Startup & AI Discovery', 'Microlaunch', 'Discover technology products', 'https://microlaunch.net/', 'microlaunch.net', '#34D399'],
   ['Startup & AI Discovery', 'Uneed', 'Discover daily product launches', 'https://www.uneed.best/', 'uneed.best', '#6366F1'],
   ['Startup & AI Discovery', 'Arrfounder', 'Discover products and founders', 'https://arrfounder.com/', 'arrfounder.com', '#0EA5E9'],
-  ['Startup & AI Discovery', 'IdeaBrowser', 'Explore startup and business ideas', 'https://ideabrowser.com/', 'ideabrowser.com', '#F59E0B'],
+  ['Startup & AI Discovery', 'IdeaBrowser', 'Explore startup and business ideas', 'https://ideabrowser.com/', 'ideabrowser.com', '#34D399'],
   ['Startup & AI Discovery', 'Y Combinator Companies', 'Explore startups and founders', 'https://www.ycombinator.com/companies', 'ycombinator.com', '#F97316'],
   ['Startup & AI Discovery', 'YC Startup Jobs', 'Find startup internships and jobs', 'https://www.ycombinator.com/jobs', 'ycombinator.com', '#F97316'],
   ['Startup & AI Discovery', 'Product Hunt', 'Discover newly launched products', 'https://www.producthunt.com/', 'producthunt.com', '#EA580C'],
@@ -51,7 +51,7 @@ const RAW_RESOURCES: RawResourceTuple[] = [
   ['Startup & AI Discovery', 'YC Companies — Google Sheets', 'Spreadsheet link not provided', 'https://www.google.com/search?q=YC+Companies+Google+Sheets', 'sheets.google.com', '#16A34A', true],
 
   // Coding practice
-  ['Coding practice', 'LeetCode', 'Coding practice', 'https://leetcode.com/problemset/', 'leetcode.com', '#F59E0B'],
+  ['Coding practice', 'LeetCode', 'Coding practice', 'https://leetcode.com/problemset/', 'leetcode.com', '#34D399'],
   ['Coding practice', 'GeeksforGeeks', 'Coding practice', 'https://www.geeksforgeeks.org/', 'geeksforgeeks.org', '#16A34A'],
   ['Coding practice', 'Codeforces', 'Coding practice', 'https://codeforces.com/', 'codeforces.com', '#3B82F6'],
   ['Coding practice', 'InterviewBit', 'Coding practice', 'https://www.interviewbit.com/', 'interviewbit.com', '#0EA5E9'],
@@ -67,10 +67,10 @@ const RAW_RESOURCES: RawResourceTuple[] = [
   // Startup discovery
   ['Startup discovery', 'BetaList', 'Startup discovery', 'https://betalist.com/', 'betalist.com', '#EC4899'],
   ['Startup discovery', 'TrustMRR', 'Startup discovery · unverified link', 'https://www.google.com/search?q=TrustMRR', 'trustmrr.com', '#10B981', true],
-  ['Startup discovery', 'Microlaunch', 'Startup discovery · unverified link', 'https://www.google.com/search?q=Microlaunch', 'microlaunch.net', '#F59E0B', true],
+  ['Startup discovery', 'Microlaunch', 'Startup discovery · unverified link', 'https://www.google.com/search?q=Microlaunch', 'microlaunch.net', '#34D399', true],
   ['Startup discovery', 'Uneed', 'Startup discovery · unverified link', 'https://www.google.com/search?q=Uneed+launch+platform', 'uneed.best', '#6366F1', true],
   ['Startup discovery', 'Arrfounder', 'Startup discovery · unverified link', 'https://www.google.com/search?q=Arrfounder', 'arrfounder.com', '#0EA5E9', true],
-  ['Startup discovery', 'IdeaBrowser', 'Startup discovery', 'https://ideabrowser.com/', 'ideabrowser.com', '#F59E0B'],
+  ['Startup discovery', 'IdeaBrowser', 'Startup discovery', 'https://ideabrowser.com/', 'ideabrowser.com', '#34D399'],
   ['Startup discovery', 'Y Combinator Companies', 'Startup discovery', 'https://www.ycombinator.com/companies', 'ycombinator.com', '#F97316'],
   ['Startup discovery', 'Product Hunt', 'Startup discovery', 'https://www.producthunt.com/', 'producthunt.com', '#EA580C'],
   ['Startup discovery', 'Loot Drop', 'Startup discovery · unverified link', 'https://www.google.com/search?q=Loot+Drop+startup+deals', 'loot-drop.io', '#F43F5E', true],
@@ -91,7 +91,7 @@ const RAW_RESOURCES: RawResourceTuple[] = [
   ['Productivity', 'Notion', 'Productivity', 'https://www.notion.so/', 'notion.so', '#E2E8F0'],
   ['Productivity', 'Gmail', 'Productivity', 'https://mail.google.com/', 'mail.google.com', '#EF4444'],
   ['Productivity', 'Google Drive', 'Productivity', 'https://drive.google.com/', 'drive.google.com', '#22C55E'],
-  ['Productivity', 'Google Keep', 'Productivity', 'https://keep.google.com/', 'keep.google.com', '#F59E0B'],
+  ['Productivity', 'Google Keep', 'Productivity', 'https://keep.google.com/', 'keep.google.com', '#34D399'],
   ['Productivity', 'YouTube', 'Productivity', 'https://www.youtube.com/', 'youtube.com', '#EF4444'],
   ['Productivity', 'Discord', 'Productivity', 'https://discord.com/app', 'discord.com', '#6366F1'],
 
@@ -99,6 +99,7 @@ const RAW_RESOURCES: RawResourceTuple[] = [
   ['Job discovery', 'LinkedIn', 'Job discovery', 'https://www.linkedin.com/jobs/', 'linkedin.com', '#0284C7'],
   ['Job discovery', 'YC Startup Jobs', 'Job discovery', 'https://www.workatastartup.com/jobs', 'workatastartup.com', '#F97316'],
   ['Job discovery', 'X', 'Job discovery', 'https://x.com/', 'x.com', '#94A3B8'],
+  ['AI and interview preparation', 'Hynts', 'Coding & DSA interview preparation dashboard', 'https://hynts.in/preparation/', 'hynts.in', '#34D399'],
 ];
 
 export const SEED_RESOURCES: SeedResourceRecord[] = RAW_RESOURCES.map((r, idx) => ({

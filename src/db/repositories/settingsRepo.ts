@@ -87,9 +87,26 @@ export async function saveDailyGoals(goals: DailyStudyGoals): Promise<void> {
   });
 }
 
+const REMOVED_ACCENTS = new Set([
+  '#EA8C3A',
+  '#E5C158',
+  '#FACC15',
+  '#F59E0B',
+  '#EAB308',
+  '#E4E4E7',
+  '#2DD4BF',
+  '#DEEE33',
+  '#F97316',
+  '#FB923C',
+  '#EA580C',
+]);
+
 export async function getAccentColor(): Promise<string> {
   const val = await getMetaValue('accent_color');
-  return val && val.startsWith('#') ? val : '#EA8C3A';
+  if (!val || !val.startsWith('#') || REMOVED_ACCENTS.has(val.toUpperCase())) {
+    return '#34D399';
+  }
+  return val;
 }
 
 export async function saveAccentColor(color: string): Promise<void> {

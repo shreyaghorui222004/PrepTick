@@ -4,26 +4,31 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { RouteProp, useRoute } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { usePrepTick } from '../context/PrepTickContext';
-import { theme } from '../theme/tokens';
-import { SundayPlanView } from '../components/SundayPlanView';
+import { getContrastTextColor, theme } from '../theme/tokens';
 import { HabitsView } from '../components/HabitsView';
-import { FinanceTodoView } from '../components/FinanceTodoView';
+import { TodayTasksView } from '../components/TodayTasksView';
 import { SettingsModal } from '../components/SettingsModal';
 import { BeeMascot } from '../components/BeeMascot';
 import { GlossyBackground } from '../components/GlossyBackground';
 import { RootTabParamList } from '../navigation/RootNavigator';
 
-type HubSection = 'sunday' | 'habits' | 'todo';
+type HubSection = 'today' | 'habits';
 
 export const TasksHubScreen: React.FC = () => {
-  const { prepDoneDates, financeTasks, accentColor, authUser } = usePrepTick();
+  const { prepSeasonYear, prepDoneDates, accentColor, authUser } =
+    usePrepTick();
   const route = useRoute<RouteProp<RootTabParamList, 'Tasks'>>();
   const [section, setSection] = useState<HubSection>(
-    route.params?.initialSection ?? 'sunday'
+    route.params?.initialSection ?? 'today'
   );
   const [settingsOpen, setSettingsOpen] = useState(false);
 
-  const financeDoneCount = financeTasks.filter((t) => t.isCompleted).length;
+  const seasonStart = `${prepSeasonYear}-02-01`;
+  const seasonEnd = `${prepSeasonYear}-07-31`;
+  const seasonDoneCount = prepDoneDates.filter(
+    (d) => d >= seasonStart && d <= seasonEnd
+  ).length;
+  const activeTabTextColor = getContrastTextColor(accentColor);
 
   useEffect(() => {
     if (route.params?.initialSection) {
@@ -46,9 +51,7 @@ export const TasksHubScreen: React.FC = () => {
                 ? `Hi, ${authUser.name.split(' ')[0]}`
                 : 'PrepTick Home'}
             </Text>
-            <Text style={styles.brandSub}>
-              {prepDoneDates.length} prep days · {financeDoneCount}/{financeTasks.length} finance
-            </Text>
+            <Text style={styles.brandSub}>{seasonDoneCount} prep days</Text>
           </View>
         </View>
         <TouchableOpacity
@@ -65,9 +68,8 @@ export const TasksHubScreen: React.FC = () => {
         <View style={styles.segmentBar}>
           {(
             [
-              { key: 'sunday', label: 'Sunday Plan' },
+              { key: 'today', label: "Today's tasks" },
               { key: 'habits', label: 'Habits' },
-              { key: 'todo', label: 'Finance' },
             ] as Array<{ key: HubSection; label: string }>
           ).map((item) => {
             const active = section === item.key;
@@ -80,7 +82,7 @@ export const TasksHubScreen: React.FC = () => {
                 <Text
                   style={[
                     styles.segmentText,
-                    active && styles.segmentTextActive,
+                    active && { color: activeTabTextColor, fontWeight: '700' },
                   ]}
                 >
                   {item.label}
@@ -92,9 +94,7 @@ export const TasksHubScreen: React.FC = () => {
       </View>
 
       <View style={styles.body}>
-        {section === 'sunday' && <SundayPlanView />}
-        {section === 'habits' && <HabitsView />}
-        {section === 'todo' && <FinanceTodoView />}
+        {section === 'today' ? <TodayTasksView /> : <HabitsView />}
       </View>
 
       <SettingsModal visible={settingsOpen} onClose={() => setSettingsOpen(false)} />
@@ -138,15 +138,16 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   brandTitle: {
-    fontSize: 20,
-    fontWeight: '800',
+    fontSize: 24,
+    fontWeight: '700',
     color: theme.colors.textPrimary,
     letterSpacing: -0.3,
   },
   brandSub: {
     fontSize: 12,
     color: theme.colors.textSecondary,
-    marginTop: 1,
+    marginTop: 2,
+    fontVariant: ['tabular-nums'],
   },
   settingsBtn: {
     width: 38,

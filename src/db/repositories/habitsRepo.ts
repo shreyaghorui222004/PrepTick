@@ -259,7 +259,7 @@ async function ensurePrepTrackerHabitExists(): Promise<void> {
     `INSERT OR IGNORE INTO habits (
       id, title, color, icon, target_days_per_week, reminder_time,
       notification_id, is_archived, created_at
-    ) VALUES (?, 'Placement Prep Tracker (Feb-Jul)', '#FACC15', 'calendar-outline', 7, NULL, NULL, 1, ?)`,
+    ) VALUES (?, 'Placement Prep Tracker (Feb-Jul)', '#34D399', 'calendar-outline', 7, NULL, NULL, 1, ?)`,
     [PREP_TRACKER_HABIT_ID, new Date().toISOString()]
   );
 }

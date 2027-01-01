@@ -16,20 +16,27 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { usePrepTick } from '../context/PrepTickContext';
 import { QuestionDifficulty, ResumeQuestion } from '../types/models';
-import { theme } from '../theme/tokens';
+import { getContrastTextColor, theme } from '../theme/tokens';
 import { EmptyState } from './EmptyState';
+import {
+  CompactProgressCard,
+  DenseCheckRow,
+  FilterBottomSheet,
+  UnifiedFilterHeader,
+} from './ListPrimitives';
 
 type StatusFilter = 'all' | 'todo' | 'prepared' | 'revisit';
 
 const DIFF_META: Record<QuestionDifficulty, { color: string; bg: string }> = {
   Easy: { color: '#34D399', bg: '#064E3B' },
-  Medium: { color: '#FBBF24', bg: '#451A03' },
+  Medium: { color: '#34D399', bg: '#12291C' },
   Hard: { color: '#F87171', bg: '#450A0A' },
 };
 
 export const ResumePrepView: React.FC = () => {
   const {
     resumeQuestions,
+    accentColor,
     isRefreshing,
     refreshAll,
     toggleResumeQuestionPrepared,
@@ -42,6 +49,7 @@ export const ResumePrepView: React.FC = () => {
   const [selectedLevel, setSelectedLevel] = useState<number | null>(null);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [selectedDifficulty, setSelectedDifficulty] = useState<QuestionDifficulty | null>(null);
+  const [filterSheetOpen, setFilterSheetOpen] = useState(false);
 
   const [modalVisible, setModalVisible] = useState(false);
   const [editingItem, setEditingItem] = useState<ResumeQuestion | null>(null);
@@ -153,136 +161,54 @@ export const ResumePrepView: React.FC = () => {
     ]);
   };
 
-  const progressPct =
-    resumeQuestions.length > 0
-      ? Math.round((preparedCount / resumeQuestions.length) * 100)
-      : 0;
+  const extraFilterCount = (selectedLevel !== null ? 1 : 0) + (selectedDifficulty ? 1 : 0);
+  const activeText = getContrastTextColor(accentColor);
 
   return (
     <View style={styles.container}>
-      {/* Progress Card */}
-      <View style={styles.progressCard}>
-        <View style={styles.progressRow}>
-          <Text style={styles.progressTitle}>Resume Prep (Levels 1–15)</Text>
-          <Text style={styles.progressCount}>
-            {preparedCount}/{resumeQuestions.length} prepared ({progressPct}%)
-          </Text>
-        </View>
-        <View style={styles.progressTrack}>
-          <View style={[styles.progressFill, { width: `${progressPct}%` }]} />
-        </View>
-      </View>
+      <CompactProgressCard
+        label="Resume Prep (Levels 1–15)"
+        done={preparedCount}
+        total={resumeQuestions.length}
+        accentColor={accentColor}
+      />
 
-      {/* Level Strip */}
-      <View>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.levelStrip}
-        >
-          <TouchableOpacity
-            style={[styles.levelCard, selectedLevel === null && styles.levelCardActive]}
-            onPress={() => setSelectedLevel(null)}
-          >
-            <Text style={[styles.levelNum, selectedLevel === null && styles.levelNumActive]}>
-              All Levels
-            </Text>
-            <Text style={styles.levelSub}>{resumeQuestions.length} Qs</Text>
-          </TouchableOpacity>
-
-          {levels.map((lvl) => {
-            const active = selectedLevel === lvl.levelNum;
-            return (
-              <TouchableOpacity
-                key={lvl.levelNum}
-                style={[styles.levelCard, active && styles.levelCardActive]}
-                onPress={() => setSelectedLevel(active ? null : lvl.levelNum)}
-              >
-                <Text style={[styles.levelNum, active && styles.levelNumActive]}>
-                  L{lvl.levelNum} · {lvl.levelTitle}
-                </Text>
-                <Text style={styles.levelSub}>
-                  {lvl.prepared}/{lvl.total} ready
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
-      </View>
-
-      {/* Search */}
-      <View style={styles.searchBox}>
-        <Ionicons name="search" size={18} color={theme.colors.textMuted} />
-        <TextInput
-          style={styles.searchInput}
-          placeholder="Search NumPy PR, RAG, Chat With Repo, SQL..."
-          placeholderTextColor={theme.colors.textMuted}
-          value={search}
-          onChangeText={setSearch}
-        />
-        {search.length > 0 && (
-          <TouchableOpacity onPress={() => setSearch('')}>
-            <Ionicons name="close-circle" size={18} color={theme.colors.textMuted} />
-          </TouchableOpacity>
-        )}
-      </View>
-
-      {/* Status + Difficulty Filters */}
-      <View style={styles.filtersWrap}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.filterRow}
-        >
-          {(
-            [
-              { key: 'all', label: `All (${filteredQuestions.length})` },
-              { key: 'todo', label: 'To Prepare' },
-              { key: 'prepared', label: 'Prepared' },
-              { key: 'revisit', label: `Revisit (${revisitCount})` },
-            ] as Array<{ key: StatusFilter; label: string }>
-          ).map((f) => {
-            const active = statusFilter === f.key;
-            return (
-              <TouchableOpacity
-                key={f.key}
-                style={[styles.chip, active && styles.chipActive]}
-                onPress={() => setStatusFilter(f.key)}
-              >
-                <Text style={[styles.chipText, active && styles.chipTextActive]}>
-                  {f.label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-
-          <View style={styles.divider} />
-
-          {(['Easy', 'Medium', 'Hard'] as QuestionDifficulty[]).map((d) => {
-            const active = selectedDifficulty === d;
-            const dm = DIFF_META[d];
-            return (
-              <TouchableOpacity
-                key={d}
-                style={[
-                  styles.chip,
-                  active && { backgroundColor: dm.bg, borderColor: dm.color },
-                ]}
-                onPress={() => setSelectedDifficulty(active ? null : d)}
-              >
-                <Text
-                  style={[
-                    styles.chipText,
-                    active && { color: dm.color, fontWeight: '700' },
-                  ]}
-                >
-                  {d}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
-      </View>
+      <UnifiedFilterHeader
+        search={search}
+        onChangeSearch={setSearch}
+        placeholder="Search NumPy PR, RAG, Chat With Repo, SQL..."
+        accentColor={accentColor}
+        extraFilterCount={extraFilterCount}
+        onOpenFilters={() => setFilterSheetOpen(true)}
+        chips={[
+          {
+            key: 'all',
+            label: `All (${filteredQuestions.length})`,
+            active: statusFilter === 'all',
+            onPress: () => setStatusFilter('all'),
+          },
+          {
+            key: 'todo',
+            label: 'To Do',
+            active: statusFilter === 'todo',
+            onPress: () => setStatusFilter(statusFilter === 'todo' ? 'all' : 'todo'),
+          },
+          {
+            key: 'prepared',
+            label: 'Done',
+            active: statusFilter === 'prepared',
+            onPress: () =>
+              setStatusFilter(statusFilter === 'prepared' ? 'all' : 'prepared'),
+          },
+          {
+            key: 'revisit',
+            label: `Revisit (${revisitCount})`,
+            active: statusFilter === 'revisit',
+            onPress: () =>
+              setStatusFilter(statusFilter === 'revisit' ? 'all' : 'revisit'),
+          },
+        ]}
+      />
 
       <FlatList
         data={filteredQuestions}
@@ -292,94 +218,126 @@ export const ResumePrepView: React.FC = () => {
         initialNumToRender={16}
         maxToRenderPerBatch={20}
         windowSize={7}
-        contentContainerStyle={styles.listContent}
-        renderItem={({ item }) => {
-          const dm = DIFF_META[item.difficulty];
-          return (
-            <View style={[styles.card, item.isPrepared && styles.cardPrepared]}>
-              <View style={styles.cardRow}>
-                <TouchableOpacity
-                  onPress={() => toggleResumeQuestionPrepared(item.id, !item.isPrepared)}
-                  style={styles.checkHit}
-                  hitSlop={8}
-                >
-                  <View
-                    style={[
-                      styles.checkbox,
-                      item.isPrepared && styles.checkboxChecked,
-                    ]}
-                  >
-                    {item.isPrepared && (
-                      <Ionicons name="checkmark" size={14} color="#FFFFFF" />
-                    )}
-                  </View>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={{ flex: 1 }}
-                  onPress={() => openEditModal(item)}
-                  activeOpacity={0.75}
-                >
-                  <View style={styles.badgesRow}>
-                    <View style={styles.levelBadge}>
-                      <Text style={styles.levelBadgeText}>
-                        L{item.levelNum} · {item.levelTitle}
-                      </Text>
-                    </View>
-                    <View style={[styles.diffPill, { backgroundColor: dm.bg }]}>
-                      <Text style={[styles.diffText, { color: dm.color }]}>
-                        {item.difficulty}
-                      </Text>
-                    </View>
-                  </View>
-
-                  <Text
-                    style={[
-                      styles.questionText,
-                      item.isPrepared && styles.questionTextPrepared,
-                    ]}
-                  >
-                    {item.question}
-                  </Text>
-
-                  {item.answerNotes.length > 0 ? (
-                    <Text style={styles.answerPreview} numberOfLines={2}>
-                      {item.answerNotes}
-                    </Text>
-                  ) : (
-                    <Text style={styles.answerPlaceholder}>
-                      Tap to write your answer bullet points & metrics...
-                    </Text>
-                  )}
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  onPress={() => toggleResumeQuestionRevisit(item.id, !item.revisit)}
-                  hitSlop={8}
-                  style={styles.bookmarkHit}
-                >
-                  <Ionicons
-                    name={item.revisit ? 'bookmark' : 'bookmark-outline'}
-                    size={18}
-                    color={item.revisit ? '#FBBF24' : theme.colors.textMuted}
-                  />
-                </TouchableOpacity>
-              </View>
-            </View>
-          );
-        }}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 100 }}
+        renderItem={({ item }) => (
+          <DenseCheckRow
+            title={item.question}
+            meta={`L${item.levelNum} · ${item.levelTitle} · ${item.difficulty}`}
+            notes={item.answerNotes}
+            done={item.isPrepared}
+            revisit={item.revisit}
+            accentColor={accentColor}
+            onToggleDone={() => toggleResumeQuestionPrepared(item.id, !item.isPrepared)}
+            onPressBody={() => openEditModal(item)}
+            onToggleRevisit={() => toggleResumeQuestionRevisit(item.id, !item.revisit)}
+          />
+        )}
         ListEmptyComponent={
           <EmptyState
             icon="document-text-outline"
             title="No resume questions match"
-            subtitle="Try clearing your search or level filters."
+            subtitle="Clear your search, level, or difficulty filters."
+            actionLabel="Reset Filters"
+            onAction={() => {
+              setSelectedLevel(null);
+              setSelectedDifficulty(null);
+              setStatusFilter('all');
+              setSearch('');
+            }}
           />
         }
       />
 
-      <TouchableOpacity style={styles.fab} onPress={openCreateModal} activeOpacity={0.85}>
-        <Ionicons name="add" size={28} color="#FFFFFF" />
+      <TouchableOpacity
+        style={[styles.fab, { backgroundColor: accentColor }]}
+        onPress={openCreateModal}
+        activeOpacity={0.85}
+      >
+        <Ionicons name="add" size={26} color={activeText} />
       </TouchableOpacity>
+
+      <FilterBottomSheet
+        visible={filterSheetOpen}
+        title="Filter Resume Prep"
+        accentColor={accentColor}
+        onClose={() => setFilterSheetOpen(false)}
+        onClear={() => {
+          setSelectedLevel(null);
+          setSelectedDifficulty(null);
+          setFilterSheetOpen(false);
+        }}
+      >
+        <Text style={styles.modalLabel}>Difficulty</Text>
+        <View style={styles.rowWrap}>
+          {(['Easy', 'Medium', 'Hard'] as QuestionDifficulty[]).map((d) => {
+            const active = selectedDifficulty === d;
+            return (
+              <TouchableOpacity
+                key={d}
+                style={[
+                  styles.chip,
+                  active && { backgroundColor: accentColor, borderColor: accentColor },
+                ]}
+                onPress={() => setSelectedDifficulty(active ? null : d)}
+              >
+                <Text
+                  style={[
+                    styles.chipText,
+                    active && { color: activeText, fontWeight: '700' },
+                  ]}
+                >
+                  {d}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        <Text style={styles.modalLabel}>Level</Text>
+        <View style={styles.rowWrap}>
+          <TouchableOpacity
+            style={[
+              styles.chip,
+              selectedLevel === null && {
+                backgroundColor: accentColor,
+                borderColor: accentColor,
+              },
+            ]}
+            onPress={() => setSelectedLevel(null)}
+          >
+            <Text
+              style={[
+                styles.chipText,
+                selectedLevel === null && { color: activeText, fontWeight: '700' },
+              ]}
+            >
+              All ({resumeQuestions.length})
+            </Text>
+          </TouchableOpacity>
+          {levels.map((lvl) => {
+            const active = selectedLevel === lvl.levelNum;
+            return (
+              <TouchableOpacity
+                key={lvl.levelNum}
+                style={[
+                  styles.chip,
+                  active && { backgroundColor: accentColor, borderColor: accentColor },
+                ]}
+                onPress={() => setSelectedLevel(active ? null : lvl.levelNum)}
+              >
+                <Text
+                  style={[
+                    styles.chipText,
+                    active && { color: activeText, fontWeight: '700' },
+                  ]}
+                >
+                  L{lvl.levelNum} · {lvl.levelTitle} ({lvl.prepared}/{lvl.total})
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      </FilterBottomSheet>
 
       {/* Answer Notes & Edit Modal */}
       <Modal
@@ -473,8 +431,8 @@ export const ResumePrepView: React.FC = () => {
                 <Switch
                   value={draftRevisit}
                   onValueChange={setDraftRevisit}
-                  trackColor={{ false: '#334155', true: '#D97706' }}
-                  thumbColor={draftRevisit ? '#FBBF24' : '#94A3B8'}
+                  trackColor={{ false: '#334155', true: '#059669' }}
+                  thumbColor={draftRevisit ? '#34D399' : '#94A3B8'}
                 />
               </View>
             </View>

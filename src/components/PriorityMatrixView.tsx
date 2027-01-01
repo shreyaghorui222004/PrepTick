@@ -56,7 +56,7 @@ export const PriorityMatrixView: React.FC<PriorityMatrixViewProps> = ({
       key: 'q3',
       title: 'III · Quick Wins',
       subtitle: 'Urgent, Not Important',
-      color: '#FBBF24',
+      color: '#34D399',
       bgTint: '#451A03',
       isUrgent: true,
       isImportant: false,

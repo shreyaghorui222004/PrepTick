@@ -341,3 +341,16 @@ export interface FinanceTaskItem {
   notes: string;
   updatedAt: string;
 }
+
+export interface TcsQuestion {
+  id: string;
+  subtopic: string;
+  title: string;
+  difficulty: QuestionDifficulty;
+  url: string;
+  isCompleted: boolean;
+  revisit: boolean;
+  notes: string;
+  sortOrder: number;
+  updatedAt: string;
+}
